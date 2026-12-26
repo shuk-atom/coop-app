@@ -373,7 +373,7 @@ function renderGroups(){
     <td>${g.kind=='5+'&&!g.size?'5+ Spieler':g.size?g.size+' Spieler':'–'}</td>
     <td>${g.list.map(p=>`<span class="pill">${esc(p)}</span>`).join('')}${g.note?`<div class="tag">${esc(g.note)}</div>`:''}</td>
     <td>${g.rip?`<span class="rip">RIP</span><br><small class="mut">${g.rip_at?fmt(g.rip_at):'Datum unbekannt'}${played?'':' · nicht gespielt'}</small>`:'<span class="on">Aktiv</span>'}</td>
-    <td><div class="acts"><button class="btn sm" data-back="${g.id}">Zurück zur Abstimmung</button><button class="btn sm" data-rip="${g.id}">${g.rip?'Wieder aktiv':'RIP'}</button><button class="x" data-dp="${g.id}" title="Eintrag löschen">✕</button></div></td></tr>`};
+    <td><div class="acts">${g.rip?'':`<button class="btn sm" data-back="${g.id}">Zurück zur Abstimmung</button>`}<button class="btn sm" data-rip="${g.id}">${g.rip?'Wieder aktiv':'RIP'}</button><button class="x" data-dp="${g.id}" title="Eintrag löschen">✕</button></div></td></tr>`};
   const sec=(t,a)=>a.length?`<tr class="sec"><td colspan="5">${t} (${a.length})</td></tr>`+a.map(row).join(''):'';
   $('#gbody').innerHTML=L.length?sec('Aktiv',act)+sec('Friedhof',rip):'<tr><td colspan="5" class="empty">Keine Einträge.</td></tr>';
 }
