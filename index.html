@@ -369,8 +369,7 @@ function renderGroups(){
   const act=L.filter(g=>!g.rip).sort((a,b)=>(key(a)>key(b)?1:key(a)<key(b)?-1:0)*GS.d||a.name.localeCompare(b.name));
   const rip=L.filter(g=>g.rip&&(!$('#fgp').checked||g.list.length)&&(!$('#fgr').checked||g.replay)).sort((a,b)=>(ripTs(b)-ripTs(a))||(b.id-a.id));   // neueste zuerst
   const row=g=>{const played=g.list.length>0,cl=(g.rip?(played?'pr':'pr0'):'pa')+(g.replay?' rp':'');
-    return `<tr class="${cl}"><td>${g.replay?'<span class="star" title="Wiederspielwert">★</span> ':''}${esc(g.name)}<div class="icos">${icoEd('ep',g.id)}${icons(g)}</div>
-      <label class="rpl"><input type="checkbox" data-rpl="${g.id}"${g.replay?' checked':''}> Wiederspielwert</label></td>
+    return `<tr class="${cl}"><td>${g.replay?'<span class="star" title="Wiederspielwert">★</span> ':''}${esc(g.name)}<div class="icos">${icoEd('ep',g.id)}${icons(g)}</div></td>
     <td>${g.kind=='5+'&&!g.size?'5+ Spieler':g.size?g.size+' Spieler':'–'}</td>
     <td>${g.list.map(p=>`<span class="pill">${esc(p)}</span>`).join('')}${g.note?`<div class="tag">${esc(g.note)}</div>`:''}</td>
     <td>${g.rip?`<span class="rip">RIP</span><br><small class="mut">${g.rip_at?fmt(g.rip_at):'Datum unbekannt'}${played?'':' · nicht gespielt'}</small>`:'<span class="on">Aktiv</span>'}</td>
@@ -496,21 +495,6 @@ $('#fplay').addEventListener('submit',e=>{if(e.submitter?.value!='ok')return;
   const d=dupOf(name,{pid:ed,old:p?p.name:null});
   if(d){e.preventDefault();return toast(`„${name}“ gibt es schon ${d}.`)}
   run(()=>ed?sb.from('plays').update(row).eq('id',ed):sb.from('plays').insert({round_id:round,...row}))});
-document.addEventListener('change',e=>{const c=e.target.closest('[data-rpl]');if(!c)return;
-  const p=D.groups.find(x=>x.id==c.dataset.rpl);p.replay=c.checked;renderGroups();
-  run(()=>sb.from('plays').update({replay:p.replay}).eq('id',p.id),()=>{p.replay=!p.replay;renderGroups()})});
-$('#fmove').addEventListener('submit',e=>{if(e.submitter?.value!='ok')return;
-  const g=D.games.find(x=>x.id==moveId);run(()=>sb.from('games').update({upcoming:true,release:$('#mv-rel').value.trim()}).eq('id',moveId)).then(()=>toast(`„${g.name}“ liegt jetzt unter „Noch nicht released“.`))});
-$('#s-unk').addEventListener('change',e=>{$('#s-pl').disabled=e.target.checked});
-$('#addsoon').onclick=()=>{if(!D)return toast('Noch nicht verbunden.');editS=null;$('#fsoon').reset();$('#s-pl').disabled=false;$('#dsoon-t').textContent='Eintrag hinzufügen';$('#dsoon').showModal()};
-function editSoon(id){const g=D.upcoming.find(x=>x.id==id);editS=id;$('#s-name').value=g.name;$('#s-unk').checked=g.players==null;$('#s-pl').disabled=g.players==null;
-  $('#s-pl').value=g.players??4;$('#s-rel').value=g.release||'';$('#s-link').value=g.link||'';$('#dsoon-t').textContent='Eintrag bearbeiten';$('#dsoon').showModal()}
-$('#fsoon').addEventListener('submit',e=>{if(e.submitter?.value!='ok')return;
-  const name=$('#s-name').value.trim(),ed=editS,n=parseInt($('#s-pl').value);
-  const row={name,players:$('#s-unk').checked||isNaN(n)?null:n,release:$('#s-rel').value.trim(),link:$('#s-link').value.trim()};
-  const d=dupOf(name,{gid:ed,old:ed?D.upcoming.find(x=>x.id==ed).name:null});
-  if(d){e.preventDefault();return toast(`„${name}“ gibt es schon ${d}.`)}
-  run(()=>ed?sb.from('games').update(row).eq('id',ed):sb.from('games').insert({round_id:round,upcoming:true,...row}))});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&D&&!pending)load(true)});
 start();
 </script>
