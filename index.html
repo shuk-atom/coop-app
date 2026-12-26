@@ -105,13 +105,17 @@ a.ico:hover,.nm a.ico:hover,td a.ico:hover{color:var(--ink)}
 .icos{display:flex;gap:10px;align-items:center;margin-top:4px}
 .icos .ico{margin:0}
 button.ico{background:none;border:0;padding:0;cursor:pointer}
+.wave span{display:inline-block;animation:wave 2.6s ease-in-out infinite;animation-delay:calc(var(--i)*-.22s)}
+.wave .dash{color:var(--acc)}
+@keyframes wave{0%,100%{transform:translateY(0)}25%{transform:translateY(-.22em)}75%{transform:translateY(.22em)}}
+@media (prefers-reduced-motion:reduce){.wave span{animation:none}}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 </head>
 <body>
 <div class="wrap">
 <header>
-  <h1>Co-op Abstimmung</h1>
+  <h1 aria-label="coop-app"><span aria-hidden="true" class="wave"><span style="--i:0">c</span><span style="--i:1">o</span><span style="--i:2">o</span><span style="--i:3">p</span><span style="--i:4" class="dash">-</span><span style="--i:5">a</span><span style="--i:6">p</span><span style="--i:7">p</span></span></h1>
   <div class="bar">
     <label>Ich bin <select id="me"></select></label>
     <button class="btn" id="membtn">Spieler</button>
