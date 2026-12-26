@@ -36,7 +36,7 @@ select,input[type=text],input[type=search],input[type=url],input[type=password]{
 .ctl{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px}
 .ctl label{display:flex;gap:6px;align-items:center;color:var(--mute)}
 .list{display:flex;flex-direction:column;gap:6px}
-.row{display:grid;grid-template-columns:3.4rem minmax(0,1fr) auto 13rem 16rem;gap:12px;align-items:center;background:var(--card);border-radius:10px;padding:8px 12px;border-left:6px solid var(--line)}
+.row{display:grid;grid-template-columns:3.4rem minmax(0,1fr) auto 9rem 16rem;gap:12px;align-items:center;background:var(--card);border-radius:10px;padding:8px 12px;border-left:6px solid var(--line)}
 .row.s-ja{border-left-color:var(--y);background:linear-gradient(90deg,var(--yb),var(--card) 45%)}.row.s-teil{border-left-color:var(--t);background:linear-gradient(90deg,var(--tb),var(--card) 45%)}.row.s-offen{border-left-color:var(--m)}.row.s-nein{border-left-color:var(--n);opacity:.6}
 .pl{font-size:1.5rem;font-weight:700;text-align:center;font-variant-numeric:tabular-nums}
 .pl.edit{cursor:pointer;text-decoration:underline dotted}
@@ -63,7 +63,7 @@ dialog label{display:block;margin:10px 0 3px;font-weight:600}
 dialog input{width:100%}
 dialog p{color:var(--mute);font-size:.85rem;margin:4px 0}
 #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:9px 16px;border-radius:8px;display:none;max-width:90%;z-index:9}
-@media (max-width:1020px){.row{grid-template-columns:3.4rem minmax(0,1fr) auto 13rem 2.2rem}.row .cm.has{grid-column:1/-1;align-self:auto}.row .cm.has .cmp{position:static;flex:1;max-height:7rem}}
+@media (max-width:1020px){.row{grid-template-columns:3.4rem minmax(0,1fr) auto 9rem 2.2rem}.row .cm.has{grid-column:1/-1;align-self:auto}.row .cm.has .cmp{position:static;flex:1;max-height:7rem}}
 @media (max-width:760px){.row{grid-template-columns:3rem minmax(0,1fr) 2.2rem}.row .chips,.row .tag{grid-column:1/-1}.row .cm:not(.has){grid-row:1;grid-column:3}}
  
 .pill .x{font-size:.9rem;padding:0 0 0 3px}
