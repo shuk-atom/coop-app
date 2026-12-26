@@ -131,7 +131,7 @@ button.ico{background:none;border:0;padding:0;cursor:pointer}
     <label>Sortierung <select id="sort">
       <option value="rec">Empfohlen (beste zuerst)</option><option value="pa">Spielerzahl aufsteigend</option><option value="pd">Spielerzahl absteigend</option>
       <option value="name">Name</option><option value="ja">Meiste Ja-Stimmen</option></select></label>
-    <label>Mindestgruppe <select id="ming"><option>2</option><option>3</option><option>4</option></select></label>
+    <label title="Größte Gruppe, die ein Spiel noch spielen könnte: alle ohne Nein, begrenzt durch die Spielerzahl des Spiels. Versteckte Spieler zählen nicht mit.">Gruppe <select id="grp"></select></label>
     <label><input type="checkbox" id="cmp"> nur komplett abgestimmt</label>
     <label><input type="checkbox" id="mine" title="Spiele, bei denen deine Stimme fehlt (–) oder auf ? steht"> nur meine offenen</label>
     <label><input type="checkbox" id="all"> alle bearbeiten</label>
@@ -292,9 +292,10 @@ async function load(quiet){
 }
 
 const cls=v=>({Y:'y',N:'n','?':'m'}[v]||'o');
-let minG=+ls('ming')||3;
+const minGroup=()=>Math.min(3,D.voters.length||3); // ab dieser Gruppengröße zählt ein Spiel als Teilgruppe
+let grpSel=ls('grp');
 // Kapazität = max. Spielerzahl des Spiels; g = größte Gruppe, die noch spielen könnte (alle ohne Nein, begrenzt durch das Spielerlimit)
-function stat(g){const V=D.voters.length,c={y:0,n:0,m:0,o:0};D.voters.forEach(n=>c[cls(g.votes[n])]++);g.c=c;
+function stat(g){const V=D.voters.length,minG=minGroup(),c={y:0,n:0,m:0,o:0};D.voters.forEach(n=>c[cls(g.votes[n])]++);g.c=c;
   const cap=g.players==null||g.players>=100?Infinity:g.players,gs=Math.min(cap,V-c.n),nos=D.voters.filter(n=>cls(g.votes[n])=='n');g.g=gs;
   const done=c.y+c.n==V; // Teilgruppe nur, wenn alle mit Ja oder Nein abgestimmt haben (kein – und kein ?)
   g.s=(c.y==V&&cap>=V)?'ja':((c.n>=1||cap<V)&&gs>=minG)?(done?'teil':'offen'):(c.n==0&&cap>=V)?'offen':'nein';
@@ -308,7 +309,14 @@ const plTxt=p=>p==null?'?':p>=100?'∞':p;
 function askWho(){
   $('#whobtns').innerHTML=D.voters.map(n=>`<button class="btn${n==me?' pri':''}" data-who="${esc(n)}" style="font-size:1.1rem;padding:10px 18px">${esc(n)}</button>`).join('');
   $('#dwho').showModal()}
-function fill(){
+function fillGrp(){const V=D.voters.length,rng=(a,b)=>Array.from({length:Math.max(0,b-a+1)},(_,i)=>a+i);
+  const sym={'=':'=','<':'&lt;','>':'&gt;'},mk=(k,r)=>r.map(n=>`<option value="${sym[k]}${n}">${sym[k]} ${n} Personen</option>`).join('');
+  const valid=new Set([...rng(2,V).map(n=>'='+n),...rng(2,V).map(n=>'<'+n),...rng(2,V-1).map(n=>'>'+n)]);
+  if(!valid.has(grpSel))grpSel='';
+  $('#grp').innerHTML='<option value="">egal</option>'+(V>=2?`<optgroup label="genau">${mk('=',rng(2,V))}</optgroup><optgroup label="weniger als">${mk('<',rng(2,V))}</optgroup>`:'')+(V>2?`<optgroup label="mehr als">${mk('>',rng(2,V-1))}</optgroup>`:'');
+  $('#grp').value=grpSel}
+const grpOk=g=>{if(!grpSel)return true;const k=grpSel[0],n=+grpSel.slice(1);return k=='='?g.g==n:k=='<'?g.g<n:g.g>n};
+function fill(){fillGrp();
   $('#me').innerHTML=D.voters.map(n=>`<option${n==me?' selected':''}>${esc(n)}</option>`).join('');
   const pe=new Set();D.groups.forEach(g=>g.list.forEach(p=>pe.add(p)));
   const cur=$('#gpe').value;
@@ -324,13 +332,13 @@ function addMember(){const n=$('#m-name').value.trim();if(!n)return;
 
 let frozen=null; // Reihenfolge bleibt stehen, bis Filter/Sortierung geändert oder neu sortiert wird
 function renderGames(resort){
-  const G=D.games,cnt=k=>G.filter(g=>g.s==k).length;
-  const T=[['alle','Alle Spiele',G.length,'ganze Liste'],['ja','Alle Ja',cnt('ja'),'jeder hat Ja gesagt'],['teil','Teilgruppe möglich',cnt('teil'),`ab ${minG} Spielern, alle mit Ja/Nein`],['offen','Noch offen',cnt('offen'),'Stimmen fehlen oder unsicher'],['nein','Abgelehnt',cnt('nein'),'keine spielbare Gruppe']];
+  const G=D.games,GG=G.filter(grpOk),cnt=k=>GG.filter(g=>g.s==k).length;
+  const T=[['alle','Alle Spiele',GG.length,'ganze Liste'],['ja','Alle Ja',cnt('ja'),'jeder hat Ja gesagt'],['teil','Teilgruppe möglich',cnt('teil'),`ab ${minGroup()} Spielern, alle mit Ja/Nein`],['offen','Noch offen',cnt('offen'),'Stimmen fehlen oder unsicher'],['nein','Abgelehnt',cnt('nein'),'keine spielbare Gruppe']];
   $('#tiles').innerHTML=T.map(t=>`<button class="tile t-${t[0]}" data-f="${t[0]}" aria-pressed="${F==t[0]}"><b>${t[2]}</b>${t[1]}<br><small>${t[3]}</small></button>`).join('');
   const q=$('#q').value.trim().toLowerCase(),mine=$('#mine').checked,all=$('#all').checked;
   const R={ja:0,teil:1,offen:2,nein:3},cmp=$('#cmp').checked;
   const S={rec:(a,b)=>R[a.s]-R[b.s]||b.g-a.g||a.c.o-b.c.o||b.c.y-a.c.y||(a.players??1e9)-(b.players??1e9),pa:(a,b)=>(a.players??1e9)-(b.players??1e9),pd:(a,b)=>(b.players??-1)-(a.players??-1),name:()=>0,ja:(a,b)=>b.c.y-a.c.y}[$('#sort').value];
-  const fresh=G.filter(g=>(F=='alle'||g.s==F)&&(!q||g.name.toLowerCase().includes(q))&&(!mine||['o','m'].includes(cls(g.votes[me])))&&(!cmp||g.c.o==0))
+  const fresh=G.filter(g=>grpOk(g)&&(F=='alle'||g.s==F)&&(!q||g.name.toLowerCase().includes(q))&&(!mine||['o','m'].includes(cls(g.votes[me])))&&(!cmp||g.c.o==0))
     .sort((a,b)=>S(a,b)||a.name.localeCompare(b.name)).map(g=>g.id);
   if(resort||!frozen)frozen=fresh;
   const has=new Set(G.map(g=>g.id));frozen=frozen.filter(id=>has.has(id));
@@ -445,7 +453,7 @@ $('#me').addEventListener('input',e=>{frozen=null;me=e.target.value;ls('me',me);
 $('#membtn').onclick=()=>D?(renderMem(),$('#dmem').showModal()):toast('Noch nicht verbunden.');
 $('#madd').onclick=addMember;
 $('#m-name').addEventListener('keydown',e=>{if(e.key=='Enter')addMember()});
-$('#ming').value=minG;$('#ming').addEventListener('input',e=>{frozen=null;minG=+e.target.value;ls('ming',minG);render()});
+$('#grp').addEventListener('input',e=>{frozen=null;grpSel=e.target.value;ls('grp',grpSel);render()});
 $('#dwho').addEventListener('cancel',e=>e.preventDefault());
 $('#com-send').onclick=sendCom;$('#com-close').onclick=()=>$('#dcom').close();
 $('#com-text').addEventListener('keydown',e=>{if(e.key=='Enter'&&(e.ctrlKey||e.metaKey))sendCom()});
