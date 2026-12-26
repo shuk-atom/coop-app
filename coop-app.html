@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Co-op Abstimmung</title>
+<style>
+:root{color-scheme:dark;
+--bg:#0F1320;--card:#181E31;--ink:#E7EBF5;--mute:#8F9AB5;--line:#2A3350;
+--y:#3DDC97;--yb:#12342A;   /* Ja, alle einig: grün */
+--t:#4CC2FF;--tb:#10303F;   /* Teilgruppe, spielbar für einen Teil: blau */
+--m:#FFC247;--mb:#3A2F10;   /* offen, unsicher: amber */
+--n:#FF6B6B;--nb:#3D1C22;   /* Nein, abgelehnt: rot */
+--acc:#A78BFA;--pk:#F472B6;--pkb:#3A1D33}              /* ich, Bedienung: violett */
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.wrap{max-width:1100px;margin:0 auto;padding:16px}
+header{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:14px}
+h1{margin:0;font-size:1.5rem;letter-spacing:-.02em}
+.bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.btn{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:7px 12px}
+.btn.pri{background:var(--acc);color:#14102A;border-color:var(--acc);font-weight:600}
+select,input[type=text],input[type=search],input[type=url],input[type=password]{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:7px 10px}
+.tabs{display:flex;gap:4px;border-bottom:2px solid var(--line);margin-bottom:14px}
+.tab{background:none;border:0;padding:8px 14px;font-weight:600;color:var(--mute);border-bottom:3px solid transparent;margin-bottom:-2px}
+.tab[aria-selected=true]{color:var(--ink);border-color:var(--ink)}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px}
+.tile{text-align:left;background:var(--card);border:2px solid transparent;border-radius:10px;padding:10px 12px;border-left:6px solid var(--line)}
+.tile b{display:block;font-size:2rem;line-height:1.1;font-variant-numeric:tabular-nums}
+.tile small{color:var(--mute)}
+.tile[aria-pressed=true]{border-color:var(--ink)}
+.t-ja{border-left-color:var(--y)}.t-teil{border-left-color:var(--t)}.t-offen{border-left-color:var(--m)}.t-nein{border-left-color:var(--n)}
+.ctl{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px}
+.ctl label{display:flex;gap:6px;align-items:center;color:var(--mute)}
+.list{display:flex;flex-direction:column;gap:6px}
+.row{display:grid;grid-template-columns:3.4rem minmax(0,1fr) auto 13rem 16rem;gap:12px;align-items:center;background:var(--card);border-radius:10px;padding:8px 12px;border-left:6px solid var(--line)}
+.row.s-ja{border-left-color:var(--y);background:linear-gradient(90deg,var(--yb),var(--card) 45%)}.row.s-teil{border-left-color:var(--t);background:linear-gradient(90deg,var(--tb),var(--card) 45%)}.row.s-offen{border-left-color:var(--m)}.row.s-nein{border-left-color:var(--n);opacity:.6}
+.pl{font-size:1.5rem;font-weight:700;text-align:center;font-variant-numeric:tabular-nums}
+.pl.edit{cursor:pointer;text-decoration:underline dotted}
+.nm a{color:inherit;font-weight:600;text-decoration:none}.nm a:hover{text-decoration:underline}
+.chips{display:flex;gap:5px}
+.chip{min-width:3.6rem;border:1px solid var(--line);border-radius:7px;padding:3px 6px;text-align:center;background:var(--bg);font-size:.85rem;line-height:1.2}
+.chip i{display:block;font-style:normal;font-size:.68rem;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:4.6rem}
+.chip.y{background:var(--yb);color:var(--y);border-color:var(--y)}.chip.n{background:var(--nb);color:var(--n);border-color:var(--n)}.chip.m{background:var(--mb);color:var(--m);border-color:var(--m)}
+button.chip:hover{filter:brightness(.95)}
+.chip.me{box-shadow:0 0 0 2px var(--acc)}
+.tag{font-size:.85rem;color:var(--mute)}
+.s-ja .tag{color:var(--y);font-weight:600}.s-teil .tag{color:var(--t);font-weight:600}.s-offen .tag{color:var(--m)}.s-nein .tag{color:var(--n)}
+.t-ja b{color:var(--y)}.t-teil b{color:var(--t)}.t-offen b{color:var(--m)}.t-nein b{color:var(--n)}
+table{width:100%;border-collapse:collapse;background:var(--card);border-radius:10px;overflow:hidden}
+th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th button{background:none;border:0;font-weight:700;padding:0}
+.pill{display:inline-block;background:var(--bg);border-radius:20px;padding:1px 9px;margin:1px 3px 1px 0;font-size:.85rem}
+.rip{color:var(--n);font-weight:600}
+.scroll{overflow-x:auto}
+.empty{padding:30px;text-align:center;color:var(--mute)}
+dialog{border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);max-width:520px;width:92%}
+dialog::backdrop{background:#0008}
+dialog label{display:block;margin:10px 0 3px;font-weight:600}
+dialog input{width:100%}
+dialog p{color:var(--mute);font-size:.85rem;margin:4px 0}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:9px 16px;border-radius:8px;display:none;max-width:90%;z-index:9}
+@media (max-width:1020px){.row{grid-template-columns:3.4rem minmax(0,1fr) auto 13rem 2.2rem}.row .cm.has{grid-column:1/-1;align-self:auto}.row .cm.has .cmp{position:static;flex:1;max-height:7rem}}
+@media (max-width:760px){.row{grid-template-columns:3rem minmax(0,1fr) 2.2rem}.row .chips,.row .tag{grid-column:1/-1}.row .cm:not(.has){grid-row:1;grid-column:3}}
+
+.pill .x{font-size:.9rem;padding:0 0 0 3px}
+.addp{padding:2px 6px;font-size:.85rem;width:auto;max-width:9rem}
+.sec td{background:var(--bg);font-weight:700;color:var(--mute);padding:12px 12px 6px}
+.mut{color:var(--mute)}
+td a{color:inherit;font-weight:600;text-decoration:none}td a:hover{text-decoration:underline}
+.rpl{display:flex;gap:5px;align-items:center;color:var(--mute);font-size:.8rem;margin-top:3px}
+.star{color:var(--pk)}
+tr.pa td:first-child{box-shadow:inset 4px 0 var(--y)}
+tr.pr td:first-child,tr.pr0 td:first-child{box-shadow:inset 4px 0 var(--n)}
+tr.pr td{background:color-mix(in srgb,var(--nb) 45%,var(--card))}
+tr.pr0 td{opacity:.45}tr.pr0:hover td{opacity:.9}
+tr.rp td{background:var(--pkb)}tr.rp td:first-child{box-shadow:inset 4px 0 var(--pk)}
+.on{color:var(--y);font-weight:600}
+.acts{display:flex;gap:5px;flex-wrap:wrap;align-items:center;margin-top:4px}
+.cm{position:relative;align-self:stretch;display:flex;align-items:center;justify-content:flex-end;gap:8px;min-width:0;background:none;border:0;color:var(--ink);opacity:.22;padding:4px 6px;border-radius:8px;text-align:left;line-height:1.25}
+.cm:hover{opacity:.6}.cm.has{opacity:1}.cm.has:hover{background:var(--bg)}
+.ci{position:relative;line-height:0;flex:none}
+.cm svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round}
+.cm.has svg{fill:currentColor;fill-opacity:.18}
+.cm i.n{position:absolute;top:-4px;right:-5px;font-style:normal;font-size:.65rem;line-height:1;background:var(--acc);color:#14102A;border-radius:8px;padding:2px 4px}
+.cmp{position:absolute;left:6px;right:38px;top:2px;bottom:2px;overflow-y:auto;scrollbar-width:thin;display:block}
+.cl{display:block;white-space:pre-wrap;overflow-wrap:anywhere;font-size:.8rem;color:var(--mute);padding:2px 0}
+.cl+.cl{border-top:1px solid var(--line)}
+.cl b{color:var(--ink);font-weight:600}
+#comlist{max-height:45vh;overflow:auto}
+.cmt{padding:8px 0;border-bottom:1px solid var(--line)}.cmt small{color:var(--mute)}.cmt p{margin:3px 0 0;white-space:pre-wrap;font-size:.95rem}
+dialog textarea{width:100%;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px;font:inherit;color:inherit;min-height:70px;resize:vertical}
+.ic svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;vertical-align:-3px}
+.x{background:none;border:0;color:var(--mute);padding:0 4px;font-size:1rem}.x:hover{color:var(--n)}
+.sm{padding:3px 9px;font-size:.85rem}
+dialog select,dialog input{width:100%}
+.ico{display:inline-block;line-height:0;vertical-align:-3px;margin-left:6px;color:var(--mute)}
+.ico svg{width:17px;height:17px}
+a.ico:hover,.nm a.ico:hover,td a.ico:hover{color:var(--ink)}
+.nm a.ico,td a.ico{color:var(--mute)}.nm a.ico:hover,td a.ico:hover{color:var(--ink)}
+.ico.off{opacity:.25}
+.icos{display:flex;gap:10px;align-items:center;margin-top:4px}
+.icos .ico{margin:0}
+button.ico{background:none;border:0;padding:0;cursor:pointer}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>Co-op Abstimmung</h1>
+  <div class="bar">
+    <label>Ich bin <select id="me"></select></label>
+    <button class="btn" id="membtn">Spieler</button>
+    <button class="btn" id="reload">Neu laden</button>
+    <button class="btn pri" id="addbtn">Spiel hinzufügen</button>
+  </div>
+</header>
+<div class="tabs" role="tablist">
+  <button class="tab" role="tab" data-v="games" aria-selected="true">Abstimmung</button>
+  <button class="tab" role="tab" data-v="groups" aria-selected="false">Spiele aus dem Voting</button>
+  <button class="tab" role="tab" data-v="soon" aria-selected="false">Noch nicht released</button>
+</div>
+<main id="games">
+  <div class="tiles" id="tiles"></div>
+  <div class="ctl">
+    <input type="search" id="q" placeholder="Spiel suchen">
+    <label>Sortierung <select id="sort">
+      <option value="rec">Empfohlen (beste zuerst)</option><option value="pa">Spielerzahl aufsteigend</option><option value="pd">Spielerzahl absteigend</option>
+      <option value="name">Name</option><option value="ja">Meiste Ja-Stimmen</option></select></label>
+    <label>Mindestgruppe <select id="ming"><option>2</option><option>3</option><option>4</option></select></label>
+    <label><input type="checkbox" id="cmp"> nur komplett abgestimmt</label>
+    <label><input type="checkbox" id="mine" title="Spiele, bei denen deine Stimme fehlt (–) oder auf ? steht"> nur meine offenen</label>
+    <label><input type="checkbox" id="all"> alle bearbeiten</label>
+    <button class="btn" id="resort" hidden>Neu sortieren</button>
+  </div>
+  <div class="list" id="list"></div>
+</main>
+<main id="groups" hidden>
+  <div class="ctl">
+    <label>Status <select id="gst"><option value="">Alle</option><option value="a">Aktiv</option><option value="r">RIP</option></select></label>
+    <label>Gruppe <select id="gty"><option value="">Alle</option><option value="5+">5+ Spieler</option><option value="&lt;5">unter 5 Spieler</option></select></label>
+    <label>Mitspieler <select id="gpe"></select></label>
+    <label><input type="checkbox" id="fgp"> Friedhof: nur gespielte</label>
+    <label><input type="checkbox" id="fgr"> nur mit Wiederspielwert</label>
+    <button class="btn pri" id="addplay">Eintrag hinzufügen</button>
+  </div>
+  <div class="scroll"><table><thead><tr>
+    <th><button data-k="name">Spiel</button></th><th><button data-k="size">Gruppengröße</button></th><th>Mitspieler</th><th>Status</th><th></th>
+  </tr></thead><tbody id="gbody"></tbody></table></div>
+</main>
+<main id="soon" hidden>
+  <div class="ctl"><button class="btn pri" id="addsoon">Eintrag hinzufügen</button><span class="mut">Noch nicht erschienene Spiele. Stimmen und Kommentare bleiben beim Verschieben erhalten.</span></div>
+  <div class="scroll"><table><thead><tr><th>Spiel</th><th>Spieler</th><th>Release geplant</th><th></th></tr></thead><tbody id="sbody"></tbody></table></div>
+</main>
+<footer style="margin-top:24px;text-align:center"><button class="x" id="chgkey" style="font-size:.85rem">Zugangsschlüssel ändern</button></footer>
+</div>
+
+<dialog id="dsetup"><form method="dialog" id="fsetup">
+  <h2 style="margin:0 0 6px">Zugangsschlüssel</h2>
+  <p>Gib den Schlüssel (Supabase publishable Key) ein, den du von der Gruppe bekommen hast. Er wird nur in diesem Browser gespeichert.</p>
+  <p id="s-msg" style="color:var(--n)"></p>
+  <div id="s-urlwrap"><label for="s-url">Project URL</label><input id="s-url" type="url" placeholder="https://xxxx.supabase.co"></div>
+  <label for="s-key">Schlüssel</label><input id="s-key" required autocomplete="off" placeholder="sb_publishable_…">
+  <div class="bar" style="margin-top:14px;justify-content:flex-end"><button class="btn" type="button" id="s-cancel" hidden>Abbrechen</button><button class="btn pri">Verbinden</button></div>
+</form></dialog>
+
+<dialog id="dsoon"><form method="dialog" id="fsoon">
+  <h2 id="dsoon-t" style="margin:0 0 6px">Noch nicht released</h2>
+  <label for="s-name">Spielname</label><input id="s-name" required>
+  <label for="s-pl">Spielerzahl</label><input id="s-pl" type="number" min="1" value="4">
+  <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="s-unk" style="width:auto"> Spielerzahl unbekannt</label>
+  <label for="s-rel">Geplantes Release (Text)</label><input id="s-rel" placeholder="z. B. Q2 2027 oder 14. März 2027">
+  <label for="s-link">Link</label><input id="s-link" type="url">
+  <div class="bar" style="margin-top:14px;justify-content:flex-end"><button class="btn" type="button" onclick="this.closest('dialog').close()">Abbrechen</button><button class="btn pri" value="ok">Speichern</button></div>
+</form></dialog>
+
+<dialog id="dmove"><form method="dialog" id="fmove">
+  <h2 style="margin:0 0 6px">Nach „Noch nicht released“ verschieben?</h2>
+  <p id="mv-name" style="color:var(--ink);font-weight:600;font-size:1rem"></p>
+  <p>Stimmen und Kommentare bleiben erhalten. Du kannst das Spiel jederzeit zurück in die Abstimmung holen.</p>
+  <label for="mv-rel">Geplantes Release (optional)</label><input id="mv-rel" placeholder="z. B. Q2 2027">
+  <div class="bar" style="margin-top:14px;justify-content:flex-end"><button class="btn" type="button" onclick="this.closest('dialog').close()">Abbrechen</button><button class="btn pri" value="ok">OK</button></div>
+</form></dialog>
+
+<dialog id="dcom">
+  <h2 id="com-t" style="margin:0 0 6px"></h2>
+  <div id="comlist"></div>
+  <label for="com-text">Dein Kommentar</label>
+  <textarea id="com-text" placeholder="Schreib etwas zu diesem Spiel (Strg+Enter sendet)"></textarea>
+  <p id="com-as"></p>
+  <div class="bar" style="justify-content:flex-end;margin-top:10px"><button class="btn" type="button" id="com-close">Schließen</button><button class="btn pri" type="button" id="com-send">Senden</button></div>
+</dialog>
+
+<dialog id="dwho">
+  <h2 style="margin:0 0 10px">Wer bist du?</h2>
+  <div class="bar" id="whobtns" style="flex-wrap:wrap"></div>
+</dialog>
+
+<dialog id="dmem">
+  <h2 style="margin:0 0 6px">Spieler verwalten</h2>
+  <p>Versteckte Spieler erscheinen nicht in der Abstimmung und zählen nicht mit. Ihre Stimmen bleiben erhalten. Löschen entfernt auch alle Stimmen.</p>
+  <div id="memlist"></div>
+  <div class="bar" style="margin-top:12px"><input id="m-name" placeholder="Neuer Spieler" style="flex:1"><button class="btn pri" id="madd" type="button">Hinzufügen</button></div>
+  <form method="dialog" style="margin-top:14px;text-align:right"><button class="btn">Schließen</button></form>
+</dialog>
+
+<dialog id="dadd"><form method="dialog" id="fadd">
+  <h2 id="dadd-t" style="margin:0 0 6px">Spiel hinzufügen</h2>
+  <label for="a-name">Spielname</label><input id="a-name" required>
+  <label for="a-pl">Spielerzahl</label><input id="a-pl" type="number" min="1" value="4">
+  <label for="a-link">Link zum Shop</label><input id="a-link" type="url">
+  <div class="bar" style="margin-top:14px;justify-content:flex-end"><button class="btn" type="button" onclick="this.closest('dialog').close()">Abbrechen</button><button class="btn pri" value="ok">Hinzufügen</button></div>
+</form></dialog>
+
+<dialog id="dplay"><form method="dialog" id="fplay">
+  <h2 id="dplay-t" style="margin:0 0 6px">Eintrag bei „Spiele aus dem Voting“</h2>
+  <label for="p-name">Spiel</label><input id="p-name" required>
+  <label for="p-kind">Gruppe</label><select id="p-kind"><option value="&lt;5">unter 5 Spieler</option><option value="5+">5+ Spieler</option></select>
+  <label for="p-size">Spielerzahl der Gruppe</label><input id="p-size" type="number" min="1">
+  <label for="p-pl">Mitspieler (mit Komma getrennt)</label><input id="p-pl">
+  <label for="p-link">Link zum Spiel</label><input id="p-link" type="url">
+  <label for="p-note">Notiz</label><input id="p-note">
+  <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="p-replay" style="width:auto"> Hat Wiederspielwert</label>
+  <div id="p-ripwrap" hidden><label for="p-ripat">RIP seit (Datum)</label><input id="p-ripat" type="date"></div>
+  <div class="bar" style="margin-top:14px;justify-content:flex-end"><button class="btn" type="button" onclick="this.closest('dialog').close()">Abbrechen</button><button class="btn pri" value="ok">Speichern</button></div>
+</form></dialog>
+<div id="toast" role="status"></div>
+
+<script>
+// Die Project URL ist nicht geheim. Der Schlüssel (publishable Key) steht NICHT in dieser Datei:
+// Jeder gibt ihn beim ersten Öffnen einmal ein, er wird nur im eigenen Browser gespeichert.
+const SUPABASE_URL = 'https://wxtwlqifhzalvsavggir.supabase.co';
+
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const icoYt=n=>`<a class="ico" href="https://www.youtube.com/results?search_query=${encodeURIComponent((n.replace(/[™®©]/g,'')+' gameplay').toLowerCase().replace(/\s+/g,' ').trim()).replace(/%20/g,'+')}" target="_blank" rel="noopener" title="Gameplay auf YouTube suchen" aria-label="Gameplay auf YouTube suchen"><svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="4.5" fill="currentColor"/><path d="M10 9.2l5 2.8-5 2.8z" fill="var(--bg)"/></svg></a>`;
+const icoSt=l=>{const s='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9.5"/><circle cx="15.2" cy="9.6" r="3"/><circle cx="8.6" cy="15.6" r="2" fill="currentColor"/><path d="M2.8 13.4l4.2 1.7M10.4 14.8l2.8-3.6"/></svg>';
+  return l?`<a class="ico" href="${esc(l)}" target="_blank" rel="noopener" title="Zum Spiel (Shop)" aria-label="Zum Spiel (Shop)">${s}</a>`:`<span class="ico off" title="Kein Link hinterlegt">${s}</span>`};
+const icons=g=>icoSt(g.link)+icoYt(g.name);
+const icoEd=(a,id)=>`<button class="ico" data-${a}="${id}" title="Bearbeiten" aria-label="Bearbeiten"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19l-4 1z"/></svg></button>`;
+const ls=(k,v)=>{try{if(v===undefined)return localStorage.getItem('coop-'+k)||'';localStorage.setItem('coop-'+k,v)}catch(e){return ''}};
+function toast(t){const e=$('#toast');e.textContent=t;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',4500)}
+let asked=false,sb,round=+ls('round')||0,me=ls('me'),D=null,F='alle',GS={k:'name',d:1},pending=0,rt;
+
+const cfgUrl=()=>SUPABASE_URL||ls('url');
+// Nur ein ungültiger Key zählt (nicht: fehlende Rechte, Netzwerk oder pausiertes Projekt)
+const keyBad=r=>!!r&&!!r.error&&[401,403].includes(r.status)&&/api key|apikey/i.test(r.error.message||'');
+function askKey(msg,clear){const url=cfgUrl();if(clear&&url)ls('key:'+url,'');
+  $('#s-urlwrap').hidden=!!SUPABASE_URL;$('#s-url').required=!SUPABASE_URL;$('#s-url').value=url||'';
+  $('#s-msg').textContent=msg||'';$('#s-key').value='';$('#s-cancel').hidden=!(D&&!clear);
+  if(!$('#dsetup').open)$('#dsetup').showModal()}
+const downMsg='Datenbank nicht erreichbar. Falls das Supabase-Projekt pausiert ist: im Dashboard „Resume project“ wählen.';
+async function start(){
+  const url=cfgUrl(),key=url&&ls('key:'+url);
+  if(!url||!key){askKey();return}
+  if(sb)sb.removeAllChannels();
+  sb=supabase.createClient(url,key);
+  const r=await sb.from('rounds').select('id,name').order('id');
+  if(keyBad(r)){askKey('Der Schlüssel wird nicht akzeptiert. Bitte neu eingeben.',true);return}
+  if(r.error){toast(r.status==0||r.status>=500||/fetch|network/i.test(r.error.message||'')?downMsg:'Verbindung fehlgeschlagen: '+r.error.message);return}
+  const data=r.data;
+  if(!data.length){toast('Keine Runden in der Datenbank – SQL-Skript ausgeführt?');return}
+  round=data[0].id;
+  await load();
+  sb.channel('live').on('postgres_changes',{event:'*',schema:'public'},()=>{
+    clearTimeout(rt);rt=setTimeout(()=>{if(!pending)load(true)},500)}).subscribe();
+}
+
+async function load(quiet){
+  const g=await sb.from('games').select('id,name,players,link,moved,upcoming,release').eq('round_id',round).order('id');
+  const [m,p]=await Promise.all([sb.from('members').select('id,name,pos,hidden').eq('round_id',round).order('pos'),
+                                 sb.from('plays').select('*').eq('round_id',round).order('id')]);
+  const live=(g.data||[]).filter(x=>!x.moved&&!x.upcoming),ids=live.map(x=>x.id);
+  const v=ids.length?await sb.from('votes').select('game_id,voter,value').in('game_id',ids).limit(5000):{data:[]};
+  const cm=ids.length?await sb.from('comments').select('id,game_id,author,body,created_at').in('game_id',ids).order('created_at'):{data:[]};
+  if(cm.error&&!load.w){load.w=1;toast('Kommentare nicht verfügbar – SQL für die Tabelle „comments“ ausführen.')}
+  const byc={};(cm.data||[]).forEach(c=>(byc[c.game_id]??=[]).push(c));
+  if([g,m,p,v].some(keyBad)){askKey('Der Schlüssel wird nicht mehr akzeptiert. Bitte neu eingeben.',true);return}
+  const err=g.error||m.error||p.error||v.error;if(err){toast(g.status==0||g.status>=500?downMsg:'Fehler: '+err.message);return}
+  const by={};v.data.forEach(x=>(by[x.game_id]??={})[x.voter]=x.value);
+  D={members:m.data,voters:m.data.filter(x=>!x.hidden).map(x=>x.name),
+     allGames:g.data,upcoming:g.data.filter(x=>x.upcoming&&!x.moved),games:live.map(x=>({...x,votes:by[x.id]||{},comments:byc[x.id]||[]})),
+     groups:p.data.map(x=>({...x,list:x.players.split(',').map(s=>s.trim()).filter(Boolean)}))};
+  if(!D.voters.includes(me))me='';
+  fill();render();
+  if(!me&&D.voters.length&&!$('#dwho').open)askWho();
+  if(!quiet)toast(`${D.games.length} Spiele geladen`);
+}
+
+const cls=v=>({Y:'y',N:'n','?':'m'}[v]||'o');
+let minG=+ls('ming')||3;
+// Kapazität = max. Spielerzahl des Spiels; g = größte Gruppe, die noch spielen könnte (alle ohne Nein, begrenzt durch das Spielerlimit)
+function stat(g){const V=D.voters.length,c={y:0,n:0,m:0,o:0};D.voters.forEach(n=>c[cls(g.votes[n])]++);g.c=c;
+  const cap=g.players==null||g.players>=100?Infinity:g.players,gs=Math.min(cap,V-c.n),nos=D.voters.filter(n=>cls(g.votes[n])=='n');g.g=gs;
+  const done=c.y+c.n==V; // Teilgruppe nur, wenn alle mit Ja oder Nein abgestimmt haben (kein – und kein ?)
+  g.s=(c.y==V&&cap>=V)?'ja':((c.n>=1||cap<V)&&gs>=minG)?(done?'teil':'offen'):(c.n==0&&cap>=V)?'offen':'nein';
+  const lim=cap<V-c.n?` (max. ${cap})`:'';
+  g.tag=g.s=='ja'?'Alle Ja':
+    g.s=='teil'?(c.n?`Ohne ${nos.join(', ')} · ${gs} von ${V}${lim}`:`Alle Ja, aber max. ${cap} Spieler`):
+    g.s=='nein'?(c.n?`${c.n}× Nein`:`Max. ${cap} Spieler, zu klein`):
+    (c.n?`${c.n}× Nein · `:'')+(c.o?`${c.o} Stimme${c.o>1?'n':''} fehlen`:'Vielleicht klären')}
+const plTxt=p=>p==null?'?':p>=100?'∞':p;
+
+function askWho(){
+  $('#whobtns').innerHTML=D.voters.map(n=>`<button class="btn${n==me?' pri':''}" data-who="${esc(n)}" style="font-size:1.1rem;padding:10px 18px">${esc(n)}</button>`).join('');
+  $('#dwho').showModal()}
+function fill(){
+  $('#me').innerHTML=D.voters.map(n=>`<option${n==me?' selected':''}>${esc(n)}</option>`).join('');
+  const pe=new Set();D.groups.forEach(g=>g.list.forEach(p=>pe.add(p)));
+  const cur=$('#gpe').value;
+  $('#gpe').innerHTML='<option value="">Alle</option>'+[...pe].sort().map(p=>`<option${p==cur?' selected':''}>${esc(p)}</option>`).join('');
+}
+function render(){if(!D)return;D.games.forEach(stat);renderGames();renderGroups();if($('#dmem').open)renderMem();if($('#dcom').open)renderCom();renderSoon()}
+function renderMem(){$('#memlist').innerHTML=D.members.map(m=>`<div class="bar" style="justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--line)">
+  <span${m.hidden?' style="color:var(--mute);text-decoration:line-through"':''}>${esc(m.name)}</span>
+  <span><button class="btn sm" data-mh="${m.id}">${m.hidden?'Einblenden':'Verstecken'}</button> <button class="x" data-md="${m.id}" title="Spieler löschen">✕</button></span></div>`).join('')||'<div class="empty">Keine Spieler.</div>'}
+function addMember(){const n=$('#m-name').value.trim();if(!n)return;
+  if(D.members.some(m=>m.name.toLowerCase()==n.toLowerCase()))return toast('Den Namen gibt es schon.');
+  $('#m-name').value='';run(()=>sb.from('members').insert({round_id:round,name:n,pos:Math.max(-1,...D.members.map(m=>m.pos))+1}))}
+
+let frozen=null; // Reihenfolge bleibt stehen, bis Filter/Sortierung geändert oder neu sortiert wird
+function renderGames(resort){
+  const G=D.games,cnt=k=>G.filter(g=>g.s==k).length;
+  const T=[['alle','Alle Spiele',G.length,'ganze Liste'],['ja','Alle Ja',cnt('ja'),'jeder hat Ja gesagt'],['teil','Teilgruppe möglich',cnt('teil'),`ab ${minG} Spielern, alle mit Ja/Nein`],['offen','Noch offen',cnt('offen'),'Stimmen fehlen oder unsicher'],['nein','Abgelehnt',cnt('nein'),'keine spielbare Gruppe']];
+  $('#tiles').innerHTML=T.map(t=>`<button class="tile t-${t[0]}" data-f="${t[0]}" aria-pressed="${F==t[0]}"><b>${t[2]}</b>${t[1]}<br><small>${t[3]}</small></button>`).join('');
+  const q=$('#q').value.trim().toLowerCase(),mine=$('#mine').checked,all=$('#all').checked;
+  const R={ja:0,teil:1,offen:2,nein:3},cmp=$('#cmp').checked;
+  const S={rec:(a,b)=>R[a.s]-R[b.s]||b.g-a.g||a.c.o-b.c.o||b.c.y-a.c.y||(a.players??1e9)-(b.players??1e9),pa:(a,b)=>(a.players??1e9)-(b.players??1e9),pd:(a,b)=>(b.players??-1)-(a.players??-1),name:()=>0,ja:(a,b)=>b.c.y-a.c.y}[$('#sort').value];
+  const fresh=G.filter(g=>(F=='alle'||g.s==F)&&(!q||g.name.toLowerCase().includes(q))&&(!mine||['o','m'].includes(cls(g.votes[me])))&&(!cmp||g.c.o==0))
+    .sort((a,b)=>S(a,b)||a.name.localeCompare(b.name)).map(g=>g.id);
+  if(resort||!frozen)frozen=fresh;
+  const has=new Set(G.map(g=>g.id));frozen=frozen.filter(id=>has.has(id));
+  fresh.forEach(id=>{if(!frozen.includes(id))frozen.push(id)});
+  const byId=new Map(G.map(g=>[g.id,g])),L=frozen.map(id=>byId.get(id));
+  $('#resort').hidden=frozen.join()==fresh.join();
+  $('#list').innerHTML=L.length?L.map(g=>{
+    const ch=D.voters.map(n=>{const v=g.votes[n],ok=all||n==me;
+      return `<${ok?'button':'div'} class="chip ${cls(v)}${n==me?' me':''}"${ok?` data-g="${g.id}" data-v="${esc(n)}" title="${esc(n)}: klicken zum Ändern"`:''}>${v||'–'}<i>${esc(n)}</i></${ok?'button':'div'}>`}).join('');
+    return `<div class="row s-${g.s}"><div class="pl${all?' edit':''}" ${all?`data-p="${g.id}"`:''}>${plTxt(g.players)}</div>
+      <div class="nm">${esc(g.name)}<div class="icos">${icoEd('eg',g.id)}${icons(g)}${all?`<button class="x" data-del="${g.id}" title="Spiel löschen">✕</button>`:''}</div></div>
+      <div class="chips">${ch}</div><div class="tag">${esc(g.tag)}<br><small>${g.c.o==0?'✓ ':''}${D.voters.length-g.c.o}/${D.voters.length} abgestimmt</small><div class="acts"><button class="btn sm" data-pro="${g.id}">Als aktiv übernehmen</button><button class="btn sm ic" data-soon="${g.id}" title="Noch nicht released – dorthin verschieben" aria-label="Noch nicht released"><svg viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="16.5" rx="2"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/></svg></button></div></div>
+      <button class="cm${g.comments.length?' has':''}" data-cm="${g.id}" title="${g.comments.length?g.comments.length+' Kommentar'+(g.comments.length>1?'e':''):'Kommentar schreiben'}" aria-label="Kommentare">${g.comments.length?`<span class="cmp">${g.comments.slice(-20).map(c=>`<span class="cl"><b>${esc(c.author)}:</b> ${esc(c.body)}</span>`).join('')}</span>`:''}<span class="ci"><svg viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>${g.comments.length?`<i class="n">${g.comments.length}</i>`:''}</span></button></div>`}).join(''):'<div class="empty">Keine Spiele in dieser Ansicht.</div>';
+  document.querySelectorAll('.cmp').forEach(e=>e.scrollTop=e.scrollHeight);
+}
+
+const ripTs=g=>g.rip_at?Date.parse(g.rip_at):-Infinity;
+const fmt=x=>new Date(x).toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit',year:'numeric'});
+const ymd=x=>{const d=new Date(x),p=n=>String(n).padStart(2,'0');return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`};
+function renderGroups(){
+  const st=$('#gst').value,ty=$('#gty').value,pe=$('#gpe').value;
+  const L=D.groups.filter(g=>(!st||(st=='r')==g.rip)&&(!ty||g.kind==ty)&&(!pe||g.list.includes(pe)));
+  const key={name:g=>g.name.toLowerCase(),size:g=>g.size??(g.kind=='5+'?99:-1)}[GS.k]||(g=>g.name.toLowerCase());
+  const act=L.filter(g=>!g.rip).sort((a,b)=>(key(a)>key(b)?1:key(a)<key(b)?-1:0)*GS.d||a.name.localeCompare(b.name));
+  const rip=L.filter(g=>g.rip&&(!$('#fgp').checked||g.list.length)&&(!$('#fgr').checked||g.replay)).sort((a,b)=>(ripTs(b)-ripTs(a))||(b.id-a.id));   // neueste zuerst
+  const row=g=>{const played=g.list.length>0,cl=(g.rip?(played?'pr':'pr0'):'pa')+(g.replay?' rp':'');
+    return `<tr class="${cl}"><td>${g.replay?'<span class="star" title="Wiederspielwert">★</span> ':''}${esc(g.name)}<div class="icos">${icoEd('ep',g.id)}${icons(g)}</div>
+      <label class="rpl"><input type="checkbox" data-rpl="${g.id}"${g.replay?' checked':''}> Wiederspielwert</label></td>
+    <td>${g.kind=='5+'&&!g.size?'5+ Spieler':g.size?g.size+' Spieler':'–'}</td>
+    <td>${g.list.map(p=>`<span class="pill">${esc(p)}</span>`).join('')}${g.note?`<div class="tag">${esc(g.note)}</div>`:''}</td>
+    <td>${g.rip?`<span class="rip">RIP</span><br><small class="mut">${g.rip_at?fmt(g.rip_at):'Datum unbekannt'}${played?'':' · nicht gespielt'}</small>`:'<span class="on">Aktiv</span>'}</td>
+    <td><div class="acts"><button class="btn sm" data-back="${g.id}">Zurück zur Abstimmung</button><button class="btn sm" data-rip="${g.id}">${g.rip?'Wieder aktiv':'RIP'}</button><button class="x" data-dp="${g.id}" title="Eintrag löschen">✕</button></div></td></tr>`};
+  const sec=(t,a)=>a.length?`<tr class="sec"><td colspan="5">${t} (${a.length})</td></tr>`+a.map(row).join(''):'';
+  $('#gbody').innerHTML=L.length?sec('Aktiv',act)+sec('Friedhof',rip):'<tr><td colspan="5" class="empty">Keine Einträge.</td></tr>';
+}
+
+// Abstimmung -> aktiv: nimmt alle mit Ja mit, warnt bei ? oder –
+function promote(id){const g=D.games.find(x=>x.id==id);
+  const ys=D.voters.filter(n=>cls(g.votes[n])=='y'),un=D.voters.filter(n=>['m','o'].includes(cls(g.votes[n])));
+  let msg='';
+  if(un.length)msg+=`Bei ${un.map(n=>`${n} (${g.votes[n]||'–'})`).join(', ')} steht noch kein Ja.\n`;
+  if(!ys.length)msg+='Niemand hat bisher Ja gesagt.\n';
+  if(msg&&!confirm(`${msg}\n„${g.name}“ trotzdem als aktives Spiel übernehmen? Mitgenommen werden nur Spieler mit Ja.`))return;
+  run(async()=>{const r=await sb.from('plays').insert({round_id:round,name:g.name,kind:ys.length>=5?'5+':'<5',size:ys.length||null,players:ys.join(', '),link:g.link||'',game_id:g.id});
+    return r.error?r:sb.from('games').update({moved:true}).eq('id',g.id)});
+  toast(`„${g.name}“ ist jetzt aktiv.`)}
+// aktiv -> zurück in die Abstimmung (Stimmen bleiben erhalten, solange das Spiel noch existiert)
+function demote(id){const p=D.groups.find(x=>x.id==id);
+  if(!confirm(`„${p.name}“ zurück in die Abstimmung?`))return;
+  run(async()=>{const g=D.allGames.find(x=>x.id==p.game_id)||D.allGames.find(x=>x.name.toLowerCase()==p.name.toLowerCase());
+    const r=g?await sb.from('games').update({moved:false,...(p.link?{link:p.link}:{})}).eq('id',g.id):await sb.from('games').insert({round_id:round,name:p.name,players:p.size||null,link:p.link||''});
+    return r.error?r:sb.from('plays').delete().eq('id',p.id)});
+  toast(`„${p.name}“ ist zurück in der Abstimmung.`)}
+
+function renderSoon(){const L=[...D.upcoming].sort((a,b)=>a.name.localeCompare(b.name));
+  $('#sbody').innerHTML=L.length?L.map(g=>`<tr><td>${esc(g.name)}<div class="icos">${icoEd('es',g.id)}${icons(g)}</div></td>
+    <td>${g.players==null?'<span class="mut">unbekannt</span>':plTxt(g.players)}</td>
+    <td>${g.release?esc(g.release):'<span class="mut">unbekannt</span>'}</td>
+    <td><div class="acts"><button class="btn sm" data-sback="${g.id}">Zurück zur Abstimmung</button><button class="x" data-ds="${g.id}" title="Eintrag löschen">✕</button></div></td></tr>`).join(''):'<tr><td colspan="4" class="empty">Noch keine Einträge.</td></tr>'}
+let comId=null,moveId=null,editS=null;
+function renderCom(){const g=D.games.find(x=>x.id==comId);if(!g){$('#dcom').close();return}
+  $('#com-t').textContent='Kommentare · '+g.name;$('#com-as').textContent='Du schreibst als '+me;
+  $('#comlist').innerHTML=g.comments.length?g.comments.map(c=>`<div class="cmt"><small><b>${esc(c.author)}</b> · ${new Date(c.created_at).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'})}${c.author==me||$('#all').checked?` <button class="x" data-dc="${c.id}" title="Kommentar löschen">✕</button>`:''}</small><p>${esc(c.body)}</p></div>`).join(''):'<div class="empty">Noch keine Kommentare.</div>'}
+function sendCom(){const t=$('#com-text').value.trim();if(!t||!me)return;$('#com-text').value='';run(()=>sb.from('comments').insert({game_id:comId,author:me,body:t}))}
+async function run(fn,undo){pending++;try{const r=await fn();if(r&&r.error){r.error.status=r.status;throw r.error}}catch(e){undo&&undo();if(keyBad({error:e,status:e.status}))askKey('Der Schlüssel wird nicht mehr akzeptiert. Bitte neu eingeben.',true);else toast('Nicht gespeichert: '+(e.message||e))}finally{pending--;if(!pending)load(true)}}
+
+function vote(id,who){const g=D.games.find(x=>x.id==id),old=g.votes[who]||'';
+  const nv={'':'Y',Y:'N',N:'?','?':'Y'}[old];nv?g.votes[who]=nv:delete g.votes[who];render();
+  run(()=>nv?sb.from('votes').upsert({game_id:id,voter:who,value:nv}):sb.from('votes').delete().match({game_id:id,voter:who}),
+      ()=>{old?g.votes[who]=old:delete g.votes[who];render()})}
+function setPlayers(id){const g=D.games.find(x=>x.id==id),v=prompt(`Spielerzahl für „${g.name}“:`,g.players??'');if(v===null)return;
+  const old=g.players,n=parseInt(v);g.players=isNaN(n)?null:n;render();
+  run(()=>sb.from('games').update({players:g.players}).eq('id',id),()=>{g.players=old;render()})}
+function delGame(id){const g=D.games.find(x=>x.id==id);if(!confirm(`„${g.name}“ samt allen Stimmen löschen?`))return;
+  run(()=>sb.from('games').delete().eq('id',id))}
+
+document.addEventListener('click',e=>{
+  const t=e.target.closest('[data-f],[data-g],[data-p],[data-del],[data-rip],[data-dp],[data-mh],[data-md],[data-who],[data-soon],[data-es],[data-sback],[data-ds],[data-cm],[data-dc],[data-eg],[data-ep],[data-pro],[data-back],.tab,[data-k]');if(!t)return;
+  const d=t.dataset;
+  if(d.f){F=d.f;renderGames(true)}
+  else if(d.g)vote(+d.g,d.v);
+  else if(d.p)setPlayers(+d.p);
+  else if(d.del)delGame(+d.del);
+  else if(d.rip){const g=D.groups.find(x=>x.id==d.rip);
+    if(g.rip&&!confirm(`„${g.name}“ wieder auf aktiv setzen?\nDas RIP-Datum wird dabei gelöscht.`))return;
+    run(()=>sb.from('plays').update(g.rip?{rip:false,rip_at:null}:{rip:true,rip_at:new Date().toISOString()}).eq('id',g.id))}
+  else if(d.soon){moveId=+d.soon;$('#mv-name').textContent=D.games.find(x=>x.id==moveId).name;$('#mv-rel').value='';$('#dmove').showModal()}
+  else if(d.es)editSoon(+d.es);
+  else if(d.sback){const g=D.upcoming.find(x=>x.id==d.sback);if(confirm(`„${g.name}“ zurück in die Abstimmung?`))run(()=>sb.from('games').update({upcoming:false}).eq('id',g.id))}
+  else if(d.ds){const g=D.upcoming.find(x=>x.id==d.ds);if(confirm(`„${g.name}“ löschen? Stimmen und Kommentare gehen verloren.`))run(()=>sb.from('games').delete().eq('id',g.id))}
+  else if(d.cm){comId=+d.cm;renderCom();$('#dcom').showModal()}
+  else if(d.dc){if(confirm('Kommentar löschen?'))run(()=>sb.from('comments').delete().eq('id',d.dc))}
+  else if(d.eg)editGame(+d.eg);
+  else if(d.ep)editPlay(+d.ep);
+  else if(d.pro)promote(+d.pro);
+  else if(d.back)demote(+d.back);
+  else if(d.dp){const g=D.groups.find(x=>x.id==d.dp);
+    if(confirm(`„${g.name}“ löschen?`+(g.game_id?'\nDas zugehörige Spiel mit seinen Stimmen wird ebenfalls gelöscht. „Zurück zur Abstimmung“ erhält es.':'')))
+      run(async()=>{const r=await sb.from('plays').delete().eq('id',g.id);return r.error||!g.game_id?r:sb.from('games').delete().eq('id',g.game_id)})}
+  else if(d.who){frozen=null;me=d.who;ls('me',me);fill();render();$('#dwho').close()}
+  else if(d.mh){const m=D.members.find(x=>x.id==d.mh);run(()=>sb.from('members').update({hidden:!m.hidden}).eq('id',m.id))}
+  else if(d.md){const m=D.members.find(x=>x.id==d.md);
+    if(confirm(`„${m.name}“ und alle Stimmen von ${m.name} löschen? Verstecken wäre die schonendere Option.`))
+      run(async()=>{const r=await sb.from('votes').delete().eq('voter',m.name);return r.error?r:sb.from('members').delete().eq('id',m.id)})}
+  else if(d.k){GS={k:d.k,d:GS.k==d.k?-GS.d:1};renderGroups()}
+  else if(t.classList.contains('tab')){document.querySelectorAll('.tab').forEach(b=>b.setAttribute('aria-selected',b==t));
+    $('#games').hidden=d.v!='games';$('#groups').hidden=d.v!='groups';$('#soon').hidden=d.v!='soon'}
+});
+['q','sort','mine','all','cmp'].forEach(i=>$('#'+i).addEventListener('input',()=>D&&renderGames(true)));
+['gst','gty','gpe','fgp','fgr'].forEach(i=>$('#'+i).addEventListener('input',()=>D&&renderGroups()));
+$('#me').addEventListener('input',e=>{frozen=null;me=e.target.value;ls('me',me);render()});
+$('#membtn').onclick=()=>D?(renderMem(),$('#dmem').showModal()):toast('Noch nicht verbunden.');
+$('#madd').onclick=addMember;
+$('#m-name').addEventListener('keydown',e=>{if(e.key=='Enter')addMember()});
+$('#ming').value=minG;$('#ming').addEventListener('input',e=>{frozen=null;minG=+e.target.value;ls('ming',minG);render()});
+$('#dwho').addEventListener('cancel',e=>e.preventDefault());
+$('#com-send').onclick=sendCom;$('#com-close').onclick=()=>$('#dcom').close();
+$('#com-text').addEventListener('keydown',e=>{if(e.key=='Enter'&&(e.ctrlKey||e.metaKey))sendCom()});
+$('#reload').onclick=()=>{frozen=null;load()};
+$('#resort').onclick=()=>renderGames(true);
+$('#fsetup').addEventListener('submit',()=>{if(!SUPABASE_URL)ls('url',$('#s-url').value.trim());ls('key:'+cfgUrl(),$('#s-key').value.trim());start()});
+$('#s-cancel').onclick=()=>$('#dsetup').close();
+$('#dsetup').addEventListener('cancel',e=>{if($('#s-cancel').hidden)e.preventDefault()});
+$('#chgkey').onclick=()=>askKey('Neuen Schlüssel eingeben. Der bisherige bleibt gespeichert, bis du bestätigst.')
+let editG=null,editP=null;
+// Titel-Abgleich: ohne Groß-/Kleinschreibung, Sonderzeichen und Mehrfach-Leerzeichen
+const norm=s=>String(s).toLowerCase().normalize('NFKD').replace(/\p{M}/gu,'').replace(/[™®©:’'"“”!?.,;&\-–—_()]/g,' ').replace(/\s+/g,' ').trim();
+function dupOf(name,{gid=null,pid=null,old=null}={}){const n=norm(name);if(!n||(old!==null&&norm(old)==n))return null;
+  const linked=pid?D.groups.find(x=>x.id==pid)?.game_id:null;
+  if(D.groups.some(x=>x.id!=pid&&norm(x.name)==n))return 'unter „Spiele aus dem Voting“';
+  const g=D.allGames.find(x=>x.id!=gid&&x.id!=linked&&norm(x.name)==n);
+  return g?(g.moved?'unter „Spiele aus dem Voting“':g.upcoming?'unter „Noch nicht released“':'in der Abstimmung'):null}
+
+$('#addbtn').onclick=()=>{if(!D)return toast('Noch nicht verbunden.');editG=null;$('#fadd').reset();$('#dadd-t').textContent='Spiel hinzufügen';$('#dadd').showModal()};
+function editGame(id){const g=D.games.find(x=>x.id==id);editG=id;$('#a-name').value=g.name;$('#a-pl').value=g.players??'';$('#a-link').value=g.link||'';$('#dadd-t').textContent='Spiel bearbeiten';$('#dadd').showModal()}
+$('#fadd').addEventListener('submit',e=>{if(e.submitter?.value!='ok')return;
+  const n=parseInt($('#a-pl').value),name=$('#a-name').value.trim(),ed=editG,row={name,players:isNaN(n)?null:n,link:$('#a-link').value.trim()};
+  const d=dupOf(name,{gid:ed,old:ed?D.games.find(x=>x.id==ed).name:null});
+  if(d){e.preventDefault();return toast(`„${name}“ gibt es schon ${d}.`)}
+  run(()=>ed?sb.from('games').update(row).eq('id',ed):sb.from('games').insert({round_id:round,...row})).then(()=>toast(ed?'Gespeichert':'Spiel hinzugefügt'))});
+
+$('#addplay').onclick=()=>{if(!D)return toast('Noch nicht verbunden.');editP=null;$('#fplay').reset();$('#p-ripwrap').hidden=true;$('#dplay-t').textContent='Eintrag hinzufügen';$('#dplay').showModal()};
+function editPlay(id){const p=D.groups.find(x=>x.id==id);editP=id;
+  $('#p-name').value=p.name;$('#p-kind').value=p.kind||'<5';$('#p-size').value=p.size??'';$('#p-pl').value=p.players;$('#p-link').value=p.link||'';
+  $('#p-note').value=p.note;$('#p-replay').checked=!!p.replay;$('#p-ripwrap').hidden=!p.rip;$('#p-ripat').value=p.rip&&p.rip_at?ymd(p.rip_at):'';
+  $('#dplay-t').textContent='Eintrag bearbeiten';$('#dplay').showModal()}
+$('#fplay').addEventListener('submit',e=>{if(e.submitter?.value!='ok')return;
+  const n=parseInt($('#p-size').value),name=$('#p-name').value.trim(),ed=editP,p=ed&&D.groups.find(x=>x.id==ed);
+  const row={name,kind:$('#p-kind').value,size:isNaN(n)?null:n,players:$('#p-pl').value.trim(),link:$('#p-link').value.trim(),note:$('#p-note').value.trim(),replay:$('#p-replay').checked};
+  if(p&&p.rip){const d=$('#p-ripat').value;row.rip_at=d?new Date(d+'T12:00:00').toISOString():null}
+  const d=dupOf(name,{pid:ed,old:p?p.name:null});
+  if(d){e.preventDefault();return toast(`„${name}“ gibt es schon ${d}.`)}
+  run(()=>ed?sb.from('plays').update(row).eq('id',ed):sb.from('plays').insert({round_id:round,...row}))});
+document.addEventListener('change',e=>{const c=e.target.closest('[data-rpl]');if(!c)return;
+  const p=D.groups.find(x=>x.id==c.dataset.rpl);p.replay=c.checked;renderGroups();
+  run(()=>sb.from('plays').update({replay:p.replay}).eq('id',p.id),()=>{p.replay=!p.replay;renderGroups()})});
+$('#fmove').addEventListener('submit',e=>{if(e.submitter?.value!='ok')return;
+  const g=D.games.find(x=>x.id==moveId);run(()=>sb.from('games').update({upcoming:true,release:$('#mv-rel').value.trim()}).eq('id',moveId)).then(()=>toast(`„${g.name}“ liegt jetzt unter „Noch nicht released“.`))});
+$('#s-unk').addEventListener('change',e=>{$('#s-pl').disabled=e.target.checked});
+$('#addsoon').onclick=()=>{if(!D)return toast('Noch nicht verbunden.');editS=null;$('#fsoon').reset();$('#s-pl').disabled=false;$('#dsoon-t').textContent='Eintrag hinzufügen';$('#dsoon').showModal()};
+function editSoon(id){const g=D.upcoming.find(x=>x.id==id);editS=id;$('#s-name').value=g.name;$('#s-unk').checked=g.players==null;$('#s-pl').disabled=g.players==null;
+  $('#s-pl').value=g.players??4;$('#s-rel').value=g.release||'';$('#s-link').value=g.link||'';$('#dsoon-t').textContent='Eintrag bearbeiten';$('#dsoon').showModal()}
+$('#fsoon').addEventListener('submit',e=>{if(e.submitter?.value!='ok')return;
+  const name=$('#s-name').value.trim(),ed=editS,n=parseInt($('#s-pl').value);
+  const row={name,players:$('#s-unk').checked||isNaN(n)?null:n,release:$('#s-rel').value.trim(),link:$('#s-link').value.trim()};
+  const d=dupOf(name,{gid:ed,old:ed?D.upcoming.find(x=>x.id==ed).name:null});
+  if(d){e.preventDefault();return toast(`„${name}“ gibt es schon ${d}.`)}
+  run(()=>ed?sb.from('games').update(row).eq('id',ed):sb.from('games').insert({round_id:round,upcoming:true,...row}))});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&D&&!pending)load(true)});
+start();
+</script>
+</body>
+</html>
