@@ -111,10 +111,13 @@ button.ico{background:none;border:0;padding:0;cursor:pointer}
 @keyframes wave{0%,100%{transform:translateY(0)}25%{transform:translateY(-.22em)}75%{transform:translateY(.22em)}}
 @media (prefers-reduced-motion:reduce){.wave span{animation:none}}
 .btn.danger{background:var(--n);color:#2A0D0F;border-color:var(--n);font-weight:600}.btn:disabled{opacity:.35;cursor:not-allowed}
+#bg{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none}
+.wrap{position:relative;z-index:1}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 </head>
 <body>
+<canvas id="bg" aria-hidden="true"></canvas>
 <div class="wrap">
 <header>
   <h1 aria-label="coop-app"><span aria-hidden="true" class="wave"><span style="--i:0">c</span><span style="--i:1">o</span><span style="--i:2">o</span><span style="--i:3">p</span><span style="--i:4" class="dash">-</span><span style="--i:5">a</span><span style="--i:6">p</span><span style="--i:7">p</span></span></h1>
@@ -528,6 +531,121 @@ $('#del-ok').onclick=()=>{const m=D.members.find(x=>x.id==delId);$('#ddel').clos
   toast(`„${m.name}“ wurde gelöscht.`)};
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&D&&!pending)load(true)});
 start();
+</script>
+<script>
+(() => {
+  // Einstellungen
+  const ABSTAND = 34;    // Linienabstand in px
+  const SCHRITT = 14;    // Auflösung entlang der Linie
+  const HOEHE   = 16;    // Wellenhöhe
+  const RADIUS  = 220;   // Wirkungsbereich der Maus
+  const SCHUB   = 46;    // wie stark sich Linien biegen
+  const BASIS   = 0.14;  // Deckkraft der Linien (Kontrast)
+  const HOVER   = 0.45;  // Deckkraft an der Maus
+ 
+  const canvas = document.getElementById('bg');
+  const ctx = canvas.getContext('2d');
+  const ruhig = matchMedia('(prefers-reduced-motion: reduce)');
+  let w, h, id, jetzt = 0;
+  let klicks = [];
+  const maus = { x: 0, y: 0, zx: 0, zy: 0, kraft: 0, aktiv: false };
+ 
+  function groesse() {
+    const dpr = Math.min(devicePixelRatio || 1, 2);
+    w = innerWidth; h = innerHeight;
+    canvas.width = w * dpr; canvas.height = h * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (ruhig.matches) zeichne(0);
+  }
+ 
+  function linien(t) {
+    ctx.beginPath();
+    for (let basisY = -ABSTAND; basisY < h + ABSTAND * 2; basisY += ABSTAND) {
+      for (let x = 0; x <= w + SCHRITT; x += SCHRITT) {
+        let y = basisY
+          + Math.sin(x * 0.006 + basisY * 0.012 + t * 0.0007) * HOEHE
+          + Math.sin(x * 0.013 - basisY * 0.02 - t * 0.0005) * HOEHE * 0.5;
+ 
+        const dx = x - maus.x, dy = y - maus.y;
+        const d = Math.hypot(dx, dy);
+        if (d < RADIUS) y += Math.tanh(dy / 30) * (1 - d / RADIUS) ** 2 * SCHUB * maus.kraft;
+ 
+        for (const k of klicks) {
+          const alter = t - k.t;
+          const abstand = Math.hypot(x - k.x, y - k.y) - alter * 0.4;
+          if (Math.abs(abstand) < 60)
+            y += Math.cos(abstand / 60 * Math.PI / 2) * 18 * (1 - alter / 2000);
+        }
+        x === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+      }
+    }
+    ctx.stroke();
+  }
+ 
+  function zeichne(t) {
+    jetzt = t;
+    klicks = klicks.filter(k => t - k.t < 2000);
+    maus.x += (maus.zx - maus.x) * 0.1;
+    maus.y += (maus.zy - maus.y) * 0.1;
+    maus.kraft += ((maus.aktiv ? 1 : 0) - maus.kraft) * 0.05;
+    ctx.clearRect(0, 0, w, h);
+    ctx.lineWidth = 1;
+ 
+    // Grundlinien mit leichtem Farbverlauf
+    const verlauf = ctx.createLinearGradient(0, 0, w, h);
+    verlauf.addColorStop(0, `rgba(96,130,210,${BASIS})`);
+    verlauf.addColorStop(1, `rgba(140,110,200,${BASIS})`);
+    ctx.strokeStyle = verlauf;
+    linien(t);
+ 
+    // zweiter Durchgang: Aufhellung nur rund um die Maus
+    if (maus.kraft > 0.01) {
+      const r = RADIUS;
+      const g = ctx.createRadialGradient(maus.x, maus.y, 0, maus.x, maus.y, r);
+      g.addColorStop(0, `rgba(120,185,220,${HOVER * maus.kraft})`);
+      g.addColorStop(1, 'rgba(120,185,220,0)');
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(maus.x - r, maus.y - r, r * 2, r * 2);
+      ctx.clip();
+      ctx.strokeStyle = g;
+      linien(t);
+      ctx.restore();
+    }
+  }
+ 
+  function schleife(t) {
+    zeichne(t);
+    id = requestAnimationFrame(schleife);
+  }
+ 
+  function start() {
+    cancelAnimationFrame(id);
+    if (ruhig.matches) { maus.kraft = 0; maus.aktiv = false; klicks = []; zeichne(0); }
+    else id = requestAnimationFrame(schleife);
+  }
+ 
+  function folge(e) {
+    if (ruhig.matches) return;
+    if (!maus.aktiv && maus.kraft < 0.05) { maus.x = e.clientX; maus.y = e.clientY; }
+    maus.zx = e.clientX; maus.zy = e.clientY; maus.aktiv = true;
+  }
+  addEventListener('pointermove', folge, { passive: true });
+  addEventListener('pointerdown', e => {
+    if (ruhig.matches) return;
+    folge(e);
+    klicks = [...klicks.slice(-3), { x: e.clientX, y: e.clientY, t: jetzt }];
+  });
+  const aus = () => maus.aktiv = false;
+  addEventListener('pointerout', e => { if (!e.relatedTarget) aus(); });
+  addEventListener('pointerup', e => { if (e.pointerType === 'touch') aus(); });
+  addEventListener('pointercancel', aus);
+  addEventListener('resize', groesse);
+  ruhig.addEventListener('change', start);
+ 
+  groesse();
+  start();
+})();
 </script>
 </body>
 </html>
