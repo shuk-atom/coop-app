@@ -538,17 +538,12 @@ start();
   const ABSTAND = 34;    // Linienabstand in px
   const SCHRITT = 14;    // Auflösung entlang der Linie
   const HOEHE   = 16;    // Wellenhöhe
-  const RADIUS  = 220;   // Wirkungsbereich der Maus
-  const SCHUB   = 46;    // wie stark sich Linien biegen
   const BASIS   = 0.14;  // Deckkraft der Linien (Kontrast)
-  const HOVER   = 0.45;  // Deckkraft an der Maus
  
   const canvas = document.getElementById('bg');
   const ctx = canvas.getContext('2d');
   const ruhig = matchMedia('(prefers-reduced-motion: reduce)');
-  let w, h, id, jetzt = 0;
-  let klicks = [];
-  const maus = { x: 0, y: 0, zx: 0, zy: 0, kraft: 0, aktiv: false };
+  let w, h, id;
  
   function groesse() {
     const dpr = Math.min(devicePixelRatio || 1, 2);
@@ -565,17 +560,6 @@ start();
         let y = basisY
           + Math.sin(x * 0.006 + basisY * 0.012 + t * 0.0007) * HOEHE
           + Math.sin(x * 0.013 - basisY * 0.02 - t * 0.0005) * HOEHE * 0.5;
- 
-        const dx = x - maus.x, dy = y - maus.y;
-        const d = Math.hypot(dx, dy);
-        if (d < RADIUS) y += Math.tanh(dy / 30) * (1 - d / RADIUS) ** 2 * SCHUB * maus.kraft;
- 
-        for (const k of klicks) {
-          const alter = t - k.t;
-          const abstand = Math.hypot(x - k.x, y - k.y) - alter * 0.4;
-          if (Math.abs(abstand) < 60)
-            y += Math.cos(abstand / 60 * Math.PI / 2) * 18 * (1 - alter / 2000);
-        }
         x === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
       }
     }
@@ -583,11 +567,6 @@ start();
   }
  
   function zeichne(t) {
-    jetzt = t;
-    klicks = klicks.filter(k => t - k.t < 2000);
-    maus.x += (maus.zx - maus.x) * 0.1;
-    maus.y += (maus.zy - maus.y) * 0.1;
-    maus.kraft += ((maus.aktiv ? 1 : 0) - maus.kraft) * 0.05;
     ctx.clearRect(0, 0, w, h);
     ctx.lineWidth = 1;
  
@@ -597,21 +576,6 @@ start();
     verlauf.addColorStop(1, `rgba(140,110,200,${BASIS})`);
     ctx.strokeStyle = verlauf;
     linien(t);
- 
-    // zweiter Durchgang: Aufhellung nur rund um die Maus
-    if (maus.kraft > 0.01) {
-      const r = RADIUS;
-      const g = ctx.createRadialGradient(maus.x, maus.y, 0, maus.x, maus.y, r);
-      g.addColorStop(0, `rgba(120,185,220,${HOVER * maus.kraft})`);
-      g.addColorStop(1, 'rgba(120,185,220,0)');
-      ctx.save();
-      ctx.beginPath();
-      ctx.rect(maus.x - r, maus.y - r, r * 2, r * 2);
-      ctx.clip();
-      ctx.strokeStyle = g;
-      linien(t);
-      ctx.restore();
-    }
   }
  
   function schleife(t) {
@@ -621,25 +585,10 @@ start();
  
   function start() {
     cancelAnimationFrame(id);
-    if (ruhig.matches) { maus.kraft = 0; maus.aktiv = false; klicks = []; zeichne(0); }
+    if (ruhig.matches) zeichne(0);
     else id = requestAnimationFrame(schleife);
   }
  
-  function folge(e) {
-    if (ruhig.matches) return;
-    if (!maus.aktiv && maus.kraft < 0.05) { maus.x = e.clientX; maus.y = e.clientY; }
-    maus.zx = e.clientX; maus.zy = e.clientY; maus.aktiv = true;
-  }
-  addEventListener('pointermove', folge, { passive: true });
-  addEventListener('pointerdown', e => {
-    if (ruhig.matches) return;
-    folge(e);
-    klicks = [...klicks.slice(-3), { x: e.clientX, y: e.clientY, t: jetzt }];
-  });
-  const aus = () => maus.aktiv = false;
-  addEventListener('pointerout', e => { if (!e.relatedTarget) aus(); });
-  addEventListener('pointerup', e => { if (e.pointerType === 'touch') aus(); });
-  addEventListener('pointercancel', aus);
   addEventListener('resize', groesse);
   ruhig.addEventListener('change', start);
  
