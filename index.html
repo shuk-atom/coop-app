@@ -128,6 +128,8 @@ button.ico{background:none;border:0;padding:0;cursor:pointer}
 .ddp .ddi{display:flex;gap:8px;align-items:center;padding:6px 8px;border-radius:6px;cursor:pointer;color:var(--ink)}
 .ddp .ddi:hover{background:var(--bg)}
 .ddp .ddi.off{color:var(--mute)}
+.god{user-select:none;-webkit-touch-callout:none}
+.god:has(#all:checked){color:var(--acc);font-weight:600}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 </head>
@@ -158,7 +160,7 @@ button.ico{background:none;border:0;padding:0;cursor:pointer}
     <details class="dd" id="grpdd"><summary title="Wer macht gerade mit? Haken = aktiv. Die Auswahl gilt für alle.">Gruppe <small id="grpn"></small></summary><div class="ddp" id="grplist"></div></details>
     <label title="Alle haben mit Ja oder Nein abgestimmt, ohne – und ohne ?"><input type="checkbox" id="cmp"> nur Ja/Nein</label>
     <label><input type="checkbox" id="mine" title="Spiele, bei denen deine Stimme fehlt (–) oder auf ? steht"> nur meine offenen</label>
-    <label><input type="checkbox" id="all" title="Alle Stimmen ändern (auch zurück auf –), Spielerzahlen ändern, Spiele und Kommentare löschen"> God-Mode</label>
+    <label class="god" id="godwrap"><input type="checkbox" id="all"> God-Mode</label>
     <button class="btn" id="resort" hidden>Neu sortieren</button>
   </div>
   <div class="list" id="list"></div>
@@ -547,6 +549,14 @@ document.addEventListener('change',e=>{const c=e.target.closest('[data-hid]');if
   run(()=>sb.from('members').update({hidden:hid}).eq('id',m.id),()=>setHidden(m,!hid))});
 document.addEventListener('click',e=>{const d=$('#grpdd');if(d.open&&!d.contains(e.target))d.open=false});
 document.addEventListener('keydown',e=>{if(e.key=='Escape')$('#grpdd').open=false});
+// God-Mode: nur per Strg/Cmd+Klick umschaltbar, am Smartphone durch langes Drücken
+(()=>{const w=$('#godwrap'),cb=$('#all');let t=null,last=0;
+  const flip=()=>{const n=Date.now();if(n-last<400)return;last=n;cb.checked=!cb.checked;cb.dispatchEvent(new Event('input',{bubbles:true}))};
+  w.addEventListener('click',e=>{e.preventDefault();if(e.ctrlKey||e.metaKey)flip()});
+  w.addEventListener('contextmenu',e=>{e.preventDefault();if(e.ctrlKey)flip()});
+  w.addEventListener('pointerdown',e=>{if(e.pointerType=='touch')t=setTimeout(()=>{t=null;flip();navigator.vibrate&&navigator.vibrate(30)},800)});
+  ['pointerup','pointerleave','pointercancel'].forEach(ev=>w.addEventListener(ev,()=>{clearTimeout(t);t=null}));
+})();
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&D&&!pending)load(true)});
 start();
 </script>
