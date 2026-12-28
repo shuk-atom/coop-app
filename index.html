@@ -254,6 +254,22 @@ button.ico{background:none;border:0;padding:0;cursor:pointer}
   <div id="memlist"></div>
   <div class="bar" style="margin-top:12px"><input id="m-name" placeholder="Neuer Spieler" style="flex:1"><button class="btn pri" id="madd" type="button">Hinzufügen</button></div>
   <form method="dialog" style="margin-top:14px;text-align:right"><button class="btn">Schließen</button></form>
+</dialog>
+ 
+<dialog id="dadd"><form method="dialog" id="fadd">
+  <h2 id="dadd-t" style="margin:0 0 6px">Spiel hinzufügen</h2>
+  <label for="a-name">Spielname</label><input id="a-name" required>
+  <label for="a-pl">Spielerzahl</label><input id="a-pl" type="number" min="1" value="4">
+  <label for="a-link">Link zum Shop</label><input id="a-link" type="url">
+  <div class="bar" style="margin-top:14px;justify-content:flex-end"><button class="btn" type="button" onclick="this.closest('dialog').close()">Abbrechen</button><button class="btn pri" value="ok">Hinzufügen</button></div>
+</form></dialog>
+ 
+<dialog id="dplay"><form method="dialog" id="fplay">
+  <h2 id="dplay-t" style="margin:0 0 6px">Eintrag bei „Spiele aus dem Voting“</h2>
+  <label for="p-name">Spiel</label><input id="p-name" required>
+  <label for="p-kind">Gruppe</label><select id="p-kind"><option value="&lt;5">unter 5 Spieler</option><option value="5+">5+ Spieler</option></select>
+  <label for="p-size">Spielerzahl der Gruppe</label><input id="p-size" type="number" min="1">
+  <label for="p-pl">Mitspieler (mit Komma getrennt)</label><input id="p-pl">
   <label for="p-link">Link zum Spiel</label><input id="p-link" type="url">
   <label for="p-note">Notiz</label><input id="p-note">
   <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="p-replay" style="width:auto"> Hat Wiederspielwert</label>
