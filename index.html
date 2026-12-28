@@ -118,6 +118,16 @@ button.ico{background:none;border:0;padding:0;cursor:pointer}
 .pl.over{color:var(--m);animation:breathe 3.6s ease-in-out infinite}
 @keyframes breathe{0%,100%{opacity:.5;text-shadow:none}50%{opacity:1;text-shadow:0 0 8px rgba(255,194,71,.45)}}
 @media (prefers-reduced-motion:reduce){.pl.fit,.pl.over{animation:none}.pl.fit{background:none;-webkit-text-fill-color:currentColor;color:var(--y);filter:none}.pl.over{opacity:1}}
+.dd{position:relative}
+.dd summary{list-style:none;cursor:pointer;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:7px 10px;user-select:none;color:var(--ink)}
+.dd summary::-webkit-details-marker{display:none}
+.dd summary::after{content:' ▾';color:var(--mute)}
+.dd[open] summary{border-color:var(--acc)}
+.dd small{color:var(--mute)}
+.ddp{position:absolute;top:calc(100% + 4px);left:0;z-index:20;min-width:13rem;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:6px;box-shadow:0 8px 24px #0008}
+.ddp .ddi{display:flex;gap:8px;align-items:center;padding:6px 8px;border-radius:6px;cursor:pointer;color:var(--ink)}
+.ddp .ddi:hover{background:var(--bg)}
+.ddp .ddi.off{color:var(--mute)}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 </head>
@@ -145,7 +155,7 @@ button.ico{background:none;border:0;padding:0;cursor:pointer}
     <label>Sortierung <select id="sort">
       <option value="rec">Empfohlen (beste zuerst)</option><option value="pa">Spielerzahl aufsteigend</option><option value="pd">Spielerzahl absteigend</option>
       <option value="name">Name</option><option value="ja">Meiste Ja-Stimmen</option></select></label>
-    <label title="Größte Gruppe, die ein Spiel noch spielen könnte: alle ohne Nein, begrenzt durch die Spielerzahl des Spiels. Versteckte Spieler zählen nicht mit.">Gruppe <select id="grp"></select></label>
+    <details class="dd" id="grpdd"><summary title="Wer macht gerade mit? Haken = aktiv. Die Auswahl gilt für alle.">Gruppe <small id="grpn"></small></summary><div class="ddp" id="grplist"></div></details>
     <label title="Alle haben mit Ja oder Nein abgestimmt, ohne – und ohne ?"><input type="checkbox" id="cmp"> nur Ja/Nein</label>
     <label><input type="checkbox" id="mine" title="Spiele, bei denen deine Stimme fehlt (–) oder auf ? steht"> nur meine offenen</label>
     <label><input type="checkbox" id="all" title="Alle Stimmen ändern (auch zurück auf –), Spielerzahlen ändern, Spiele und Kommentare löschen"> God-Mode</label>
@@ -313,15 +323,14 @@ async function load(quiet){
   D={members:m.data,voters:m.data.filter(x=>!x.hidden).map(x=>x.name),
      allGames:g.data,upcoming:g.data.filter(x=>x.upcoming&&!x.moved),games:live.map(x=>({...x,votes:by[x.id]||{},comments:byc[x.id]||[]})),
      groups:p.data.map(x=>({...x,list:x.players.split(',').map(s=>s.trim()).filter(Boolean)}))};
-  if(!D.voters.includes(me))me='';
+  if(!D.members.some(m=>m.name==me))me='';
   fill();render();
-  if(!me&&D.voters.length&&!$('#dwho').open)askWho();
+  if(!me&&D.members.length&&!$('#dwho').open)askWho();
   if(!quiet)toast(`${D.games.length} Spiele geladen`);
 }
  
 const cls=v=>({Y:'y',N:'n','?':'m'}[v]||'o');
 const minGroup=()=>Math.min(3,D.voters.length||3); // ab dieser Gruppengröße zählt ein Spiel als Teilgruppe
-let grpSel=ls('grp');
 // Kapazität = max. Spielerzahl des Spiels; g = größte Gruppe, die noch spielen könnte (alle ohne Nein, begrenzt durch das Spielerlimit)
 function stat(g){const V=D.voters.length,minG=minGroup(),c={y:0,n:0,m:0,o:0};D.voters.forEach(n=>c[cls(g.votes[n])]++);g.c=c;
   const cap=g.players==null||g.players>=100?Infinity:g.players,gs=Math.min(cap,V-c.n),nos=D.voters.filter(n=>cls(g.votes[n])=='n');g.g=gs;
@@ -337,22 +346,18 @@ function stat(g){const V=D.voters.length,minG=minGroup(),c={y:0,n:0,m:0,o:0};D.v
 const plTxt=p=>p==null?'?':p>=100?'∞':p;
  
 function askWho(){
-  $('#whobtns').innerHTML=D.voters.map(n=>`<button class="btn${n==me?' pri':''}" data-who="${esc(n)}" style="font-size:1.1rem;padding:10px 18px">${esc(n)}</button>`).join('');
+  $('#whobtns').innerHTML=D.members.map(m=>`<button class="btn${m.name==me?' pri':''}" data-who="${esc(m.name)}" style="font-size:1.1rem;padding:10px 18px">${esc(m.name)}${m.hidden?' (inaktiv)':''}</button>`).join('');
   $('#dwho').showModal()}
-function fillGrp(){const V=D.voters.length,rng=(a,b)=>Array.from({length:Math.max(0,b-a+1)},(_,i)=>a+i);
-  const sym={'=':'=','<':'&lt;','>':'&gt;'},mk=(k,r)=>r.map(n=>`<option value="${sym[k]}${n}">${sym[k]} ${n} Personen</option>`).join('');
-  const valid=new Set([...rng(2,V).map(n=>'='+n),...rng(2,V).map(n=>'<'+n),...rng(2,V-1).map(n=>'>'+n)]);
-  if(!valid.has(grpSel))grpSel='';
-  $('#grp').innerHTML='<option value="">egal</option>'+(V>=2?`<optgroup label="genau">${mk('=',rng(2,V))}</optgroup><optgroup label="weniger als">${mk('<',rng(2,V))}</optgroup>`:'')+(V>2?`<optgroup label="mehr als">${mk('>',rng(2,V-1))}</optgroup>`:'');
-  $('#grp').value=grpSel}
-const grpOk=g=>{if(!grpSel)return true;const k=grpSel[0],n=+grpSel.slice(1);return k=='='?g.g==n:k=='<'?g.g<n:g.g>n};
-function fill(){fillGrp();
-  $('#me').innerHTML=D.voters.map(n=>`<option${n==me?' selected':''}>${esc(n)}</option>`).join('');
+function fill(){
+  $('#me').innerHTML=D.members.map(m=>`<option value="${esc(m.name)}"${m.name==me?' selected':''}>${esc(m.name)}${m.hidden?' (inaktiv)':''}</option>`).join('');
   const pe=new Set();D.groups.forEach(g=>g.list.forEach(p=>pe.add(p)));
   const cur=$('#gpe').value;
   $('#gpe').innerHTML='<option value="">Alle</option>'+[...pe].sort().map(p=>`<option${p==cur?' selected':''}>${esc(p)}</option>`).join('');
 }
-function render(){if(!D)return;D.games.forEach(stat);renderGames();renderGroups();if($('#dmem').open)renderMem();if($('#dcom').open)renderCom();renderSoon()}
+function renderGrp(){$('#grpn').textContent=`${D.members.filter(m=>!m.hidden).length}/${D.members.length}`;
+  $('#grplist').innerHTML=D.members.map(m=>`<label class="ddi${m.hidden?' off':''}"><input type="checkbox" data-hid="${m.id}"${m.hidden?'':' checked'}> ${esc(m.name)}</label>`).join('')||'<div class="empty">Keine Spieler.</div>'}
+function setHidden(m,hid){m.hidden=hid;D.voters=D.members.filter(x=>!x.hidden).map(x=>x.name);frozen=null;fill();render()}
+function render(){if(!D)return;renderGrp();D.games.forEach(stat);renderGames();renderGroups();if($('#dmem').open)renderMem();if($('#dcom').open)renderCom();renderSoon()}
 function renderMem(){$('#memlist').innerHTML=D.members.map(m=>`<div class="bar" style="justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--line)">
   <span${m.hidden?' style="color:var(--mute);text-decoration:line-through"':''}>${esc(m.name)}</span>
   <span><button class="btn sm" data-mh="${m.id}">${m.hidden?'Einblenden':'Verstecken'}</button> <button class="x" data-md="${m.id}" title="Spieler löschen">✕</button></span></div>`).join('')||'<div class="empty">Keine Spieler.</div>'}
@@ -362,13 +367,13 @@ function addMember(){const n=$('#m-name').value.trim();if(!n)return;
  
 let frozen=null; // Reihenfolge bleibt stehen, bis Filter/Sortierung geändert oder neu sortiert wird
 function renderGames(resort){
-  const G=D.games,GG=G.filter(grpOk),cnt=k=>GG.filter(g=>g.s==k).length;
-  const T=[['alle','Alle Spiele',GG.length,'ganze Liste'],['ja','Alle Ja',cnt('ja'),'jeder hat Ja gesagt'],['offen','Noch offen',cnt('offen'),'Stimmen fehlen oder unsicher'],['nein','Abgelehnt',cnt('nein'),'keine spielbare Gruppe']];
+  const G=D.games,cnt=k=>G.filter(g=>g.s==k).length;
+  const T=[['alle','Alle Spiele',G.length,'ganze Liste'],['ja','Alle Ja',cnt('ja'),'jeder hat Ja gesagt'],['offen','Noch offen',cnt('offen'),'Stimmen fehlen oder unsicher'],['nein','Abgelehnt',cnt('nein'),'keine spielbare Gruppe']];
   $('#tiles').innerHTML=T.map(t=>`<button class="tile t-${t[0]}" data-f="${t[0]}" aria-pressed="${F==t[0]}"><b>${t[2]}</b>${t[1]}<br><small>${t[3]}</small></button>`).join('');
   const q=$('#q').value.trim().toLowerCase(),mine=$('#mine').checked,all=$('#all').checked;
   const R={ja:0,teil:1,offen:2,nein:3},cmp=$('#cmp').checked;
   const S={rec:(a,b)=>R[a.s]-R[b.s]||b.g-a.g||a.c.o-b.c.o||b.c.y-a.c.y||(a.players??1e9)-(b.players??1e9),pa:(a,b)=>(a.players??1e9)-(b.players??1e9),pd:(a,b)=>(b.players??-1)-(a.players??-1),name:()=>0,ja:(a,b)=>b.c.y-a.c.y}[$('#sort').value];
-  const fresh=G.filter(g=>grpOk(g)&&(F=='alle'||g.s==F)&&(!q||g.name.toLowerCase().includes(q))&&(!mine||['o','m'].includes(cls(g.votes[me])))&&(!cmp||g.c.o+g.c.m==0))
+  const fresh=G.filter(g=>(F=='alle'||g.s==F)&&(!q||g.name.toLowerCase().includes(q))&&(!mine||['o','m'].includes(cls(g.votes[me])))&&(!cmp||g.c.o+g.c.m==0))
     .sort((a,b)=>S(a,b)||a.name.localeCompare(b.name)).map(g=>g.id);
   if(resort||!frozen)frozen=fresh;
   const has=new Set(G.map(g=>g.id));frozen=frozen.filter(id=>has.has(id));
@@ -488,7 +493,6 @@ $('#me').addEventListener('input',e=>{frozen=null;me=e.target.value;ls('me',me);
 $('#membtn').onclick=()=>D?(renderMem(),$('#dmem').showModal()):toast('Noch nicht verbunden.');
 $('#madd').onclick=addMember;
 $('#m-name').addEventListener('keydown',e=>{if(e.key=='Enter')addMember()});
-$('#grp').addEventListener('input',e=>{frozen=null;grpSel=e.target.value;ls('grp',grpSel);render()});
 $('#dwho').addEventListener('cancel',e=>e.preventDefault());
 $('#com-send').onclick=sendCom;$('#com-close').onclick=()=>$('#dcom').close();
 $('#com-text').addEventListener('keydown',e=>{if(e.key=='Enter'&&(e.ctrlKey||e.metaKey))sendCom()});
@@ -537,6 +541,12 @@ $('#del-in').addEventListener('keydown',e=>{if(e.key=='Enter'&&!$('#del-ok').dis
 $('#del-ok').onclick=()=>{const m=D.members.find(x=>x.id==delId);$('#ddel').close();if(!m)return;
   run(async()=>{const r=await sb.from('votes').delete().eq('voter',m.name);return r.error?r:sb.from('members').delete().eq('id',m.id)});
   toast(`„${m.name}“ wurde gelöscht.`)};
+// Dropdown bleibt beim Abhaken offen und schließt erst bei Klick daneben oder Escape
+document.addEventListener('change',e=>{const c=e.target.closest('[data-hid]');if(!c)return;
+  const m=D.members.find(x=>x.id==c.dataset.hid),hid=!c.checked;setHidden(m,hid);
+  run(()=>sb.from('members').update({hidden:hid}).eq('id',m.id),()=>setHidden(m,!hid))});
+document.addEventListener('click',e=>{const d=$('#grpdd');if(d.open&&!d.contains(e.target))d.open=false});
+document.addEventListener('keydown',e=>{if(e.key=='Escape')$('#grpdd').open=false});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&D&&!pending)load(true)});
 start();
 </script>
