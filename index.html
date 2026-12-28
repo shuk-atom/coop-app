@@ -148,7 +148,7 @@ button.ico{background:none;border:0;padding:0;cursor:pointer}
     <label title="Größte Gruppe, die ein Spiel noch spielen könnte: alle ohne Nein, begrenzt durch die Spielerzahl des Spiels. Versteckte Spieler zählen nicht mit.">Gruppe <select id="grp"></select></label>
     <label title="Alle haben mit Ja oder Nein abgestimmt, ohne – und ohne ?"><input type="checkbox" id="cmp"> nur Ja/Nein</label>
     <label><input type="checkbox" id="mine" title="Spiele, bei denen deine Stimme fehlt (–) oder auf ? steht"> nur meine offenen</label>
-    <label><input type="checkbox" id="all"> alle bearbeiten</label>
+    <label><input type="checkbox" id="all" title="Alle Stimmen ändern (auch zurück auf –), Spielerzahlen ändern, Spiele und Kommentare löschen"> God-Mode</label>
     <button class="btn" id="resort" hidden>Neu sortieren</button>
   </div>
   <div class="list" id="list"></div>
@@ -441,7 +441,8 @@ function sendCom(){const t=$('#com-text').value.trim();if(!t||!me)return;$('#com
 async function run(fn,undo){pending++;try{const r=await fn();if(r&&r.error){r.error.status=r.status;throw r.error}}catch(e){undo&&undo();if(keyBad({error:e,status:e.status}))askKey('Der Schlüssel wird nicht mehr akzeptiert. Bitte neu eingeben.',true);else toast('Nicht gespeichert: '+(e.message||e))}finally{pending--;if(!pending)load(true)}}
  
 function vote(id,who){const g=D.games.find(x=>x.id==id),old=g.votes[who]||'';
-  const nv={'':'Y',Y:'N',N:'?','?':'Y'}[old];nv?g.votes[who]=nv:delete g.votes[who];render();
+  const nv=($('#all').checked?{'':'Y',Y:'N',N:'?','?':''}:{'':'Y',Y:'N',N:'?','?':'Y'})[old]; // God-Mode darf auch auf – zurücksetzen
+ nv?g.votes[who]=nv:delete g.votes[who];render();
   run(()=>nv?sb.from('votes').upsert({game_id:id,voter:who,value:nv}):sb.from('votes').delete().match({game_id:id,voter:who}),
       ()=>{old?g.votes[who]=old:delete g.votes[who];render()})}
 function setPlayers(id){const g=D.games.find(x=>x.id==id),v=prompt(`Spielerzahl für „${g.name}“:`,g.players??'');if(v===null)return;
