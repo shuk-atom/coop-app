@@ -358,7 +358,7 @@ function stat(g){const V=D.voters.length,minG=minGroup(),c={y:0,n:0,m:0,o:0};D.v
     (c.n?`${c.n}× Nein · `:'')+(c.o?`${c.o} Stimme${c.o>1?'n':''} fehlen`:'Vielleicht klären');
   if(g.s=='nein'&&g.fit)g.tag=`Zu ${c.y} spielbar · ${c.n}× Nein`;
   else if(g.s=='nein'&&g.over)g.tag=`${c.y} Ja, aber nur ${cap} Plätze`}
-const plTxt=p=>p==null?'?':p>=100?'∞':p;
+const plTxt=p=>p==null?'?':p;
 
 function askWho(){
   $('#whobtns').innerHTML=D.members.map(m=>`<button class="btn${m.name==me?' pri':''}" data-who="${esc(m.name)}" style="font-size:1.1rem;padding:10px 18px">${esc(m.name)}${m.hidden?' (inaktiv)':''}</button>`).join('');
