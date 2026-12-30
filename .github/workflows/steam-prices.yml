@@ -1,0 +1,26 @@
+name: Steam-Preise aktualisieren
+
+on:
+  schedule:
+    - cron: '17 */6 * * *'     # alle 6 Stunden (UTC)
+  workflow_dispatch:            # zusätzlich per Knopfdruck startbar
+
+permissions:
+  contents: read
+
+jobs:
+  preise:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Abhängigkeit installieren
+        run: npm install --no-save @supabase/supabase-js@2.45.4
+      - name: Preise holen und speichern
+        run: node scripts/update-prices.mjs
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_KEY: ${{ secrets.SUPABASE_KEY }}
