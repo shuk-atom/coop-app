@@ -384,7 +384,7 @@ function renderGrp(){$('#grpn').textContent=`${D.members.filter(m=>!m.hidden).le
 function setHidden(m,hid){m.hidden=hid;D.voters=D.members.filter(x=>!x.hidden).map(x=>x.name);frozen=null;fill();render()}
 function render(){if(!D)return;renderGrp();D.games.forEach(stat);renderGames();renderGroups();if($('#dmem').open)renderMem();if($('#dcom').open)renderCom();renderSoon()}
 function renderMem(){$('#memlist').innerHTML=D.members.map(m=>`<div class="bar" style="justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--line)">
-  <span${m.hidden?' style="color:var(--mute);text-decoration:line-through"':''}>${esc(m.name)}</span>
+  <span style="display:flex;align-items:center;gap:8px"><span${m.hidden?' style="color:var(--mute);text-decoration:line-through"':''}>${esc(m.name)}</span>${$('#all').checked?icoEd('mr',m.id).replaceAll('Bearbeiten','Umbenennen'):''}</span>
   <span><button class="btn sm" data-mh="${m.id}">${m.hidden?'Einblenden':'Verstecken'}</button> <button class="x" data-md="${m.id}" title="Spieler löschen">✕</button></span></div>`).join('')||'<div class="empty">Keine Spieler.</div>'}
 function addMember(){const n=$('#m-name').value.trim();if(!n)return;
   if(D.members.some(m=>m.name.toLowerCase()==n.toLowerCase()))return toast('Den Namen gibt es schon.');
@@ -484,7 +484,7 @@ function delGame(id){const g=D.games.find(x=>x.id==id);if(!confirm(`„${g.name}
   run(()=>sb.from('games').delete().eq('id',id))}
 
 document.addEventListener('click',e=>{
-  const t=e.target.closest('[data-f],[data-g],[data-p],[data-del],[data-rip],[data-dp],[data-mh],[data-md],[data-who],[data-bury],[data-soon],[data-es],[data-sback],[data-ds],[data-cm],[data-dc],[data-eg],[data-ep],[data-pro],[data-back],.tab,[data-k]');if(!t)return;
+  const t=e.target.closest('[data-f],[data-g],[data-p],[data-del],[data-rip],[data-dp],[data-mh],[data-mr],[data-md],[data-who],[data-bury],[data-soon],[data-es],[data-sback],[data-ds],[data-cm],[data-dc],[data-eg],[data-ep],[data-pro],[data-back],.tab,[data-k]');if(!t)return;
   const d=t.dataset;
   if(d.f){F=d.f;renderGames(true)}
   else if(d.g)vote(+d.g,d.v);
@@ -508,6 +508,7 @@ document.addEventListener('click',e=>{
     if(confirm(`„${g.name}“ löschen?`+(g.game_id?'\nDas zugehörige Spiel mit seinen Stimmen wird ebenfalls gelöscht. „Zurück zur Abstimmung“ erhält es.':'')))
       run(async()=>{const r=await sb.from('plays').delete().eq('id',g.id);return r.error||!g.game_id?r:sb.from('games').delete().eq('id',g.game_id)})}
   else if(d.who){frozen=null;me=d.who;ls('me',me);fill();render();$('#dwho').close()}
+  else if(d.mr)renameMember(+d.mr);
   else if(d.mh){const m=D.members.find(x=>x.id==d.mh);run(()=>sb.from('members').update({hidden:!m.hidden}).eq('id',m.id))}
   else if(d.md)askDelete(+d.md);
   else if(d.k){GS={k:d.k,d:GS.k==d.k?-GS.d:1};renderGroups()}
@@ -558,6 +559,22 @@ $('#fplay').addEventListener('submit',e=>{if(e.submitter?.value!='ok')return;
   const d=dupOf(name,{pid:ed,old:p?p.name:null});
   if(d){e.preventDefault();return toast(`„${name}“ gibt es schon ${d}.`)}
   run(()=>ed?sb.from('plays').update(row).eq('id',ed):sb.from('plays').insert({round_id:round,...row}))});
+// Umbenennen (nur im God-Mode): Name in members, Stimmen, Kommentaren und Mitspieler-Listen mitziehen
+function renameMember(id){if(!$('#all').checked)return;
+  const m=D.members.find(x=>x.id==id),old=m.name,v=prompt(`Neuer Name für „${old}“:`,old);if(v===null)return;
+  const nn=v.trim();if(!nn||nn==old)return;
+  if(/[,;]/.test(nn))return toast('Der Name darf kein Komma und kein Semikolon enthalten.');
+  if(D.members.some(x=>x.id!=id&&x.name.toLowerCase()==nn.toLowerCase()))return toast('Den Namen gibt es schon.');
+  run(async()=>{
+    const c=await sb.from('votes').select('game_id',{count:'exact',head:true}).eq('voter',nn);
+    if(c.error)return c;if(c.count)return {error:{message:'Für diesen Namen gibt es schon Stimmen.'}};
+    let r=await sb.from('votes').update({voter:nn}).eq('voter',old);if(r.error)return r;
+    r=await sb.from('members').update({name:nn}).eq('id',id);if(r.error)return r;
+    r=await sb.from('comments').update({author:nn}).eq('author',old);if(r.error)return r;
+    for(const p of D.groups.filter(g=>g.list.includes(old))){
+      r=await sb.from('plays').update({players:p.list.map(n=>n==old?nn:n).join(', ')}).eq('id',p.id);if(r.error)return r}
+    if(me==old){me=nn;ls('me',nn)}
+    return r})}
 let delId=null;
 function askDelete(id){const m=D.members.find(x=>x.id==id);delId=id;$('#del-n').textContent=m.name;
   $('#del1').hidden=false;$('#del2').hidden=true;$('#del-in').value='';$('#del-ok').disabled=true;$('#ddel').showModal()}
