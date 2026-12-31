@@ -438,7 +438,7 @@ function renderGroups(){
   const act=L.filter(g=>!g.rip).sort((a,b)=>(key(a)>key(b)?1:key(a)<key(b)?-1:0)*GS.d||a.name.localeCompare(b.name));
   const rip=L.filter(g=>g.rip&&(!$('#fgp').checked||g.list.length)&&(!$('#fgr').checked||g.replay)).sort((a,b)=>(ripTs(b)-ripTs(a))||(b.id-a.id));   // neueste zuerst
   const row=g=>{const played=g.list.length>0,cl=(g.rip?(played?'pr':'pr0'):'pa')+(g.replay?' rp':'');
-    return `<tr class="${cl}"><td>${g.replay?'<span class="star" title="Wiederspielwert">★</span> ':''}${esc(g.name)}<div class="icos">${icoEd('ep',g.id)}${icons(g)}</div>${priceHtml(g.name)}</td>
+    return `<tr class="${cl}"><td>${g.replay?'<span class="star" title="Wiederspielwert">★</span> ':''}${esc(g.name)}<div class="icos">${icoEd('ep',g.id)}${icons(g)}</div></td>
     <td>${g.kind=='5+'&&!g.size?'5+ Spieler':g.size?g.size+' Spieler':'–'}</td>
     <td>${g.list.map(p=>`<span class="pill">${esc(p)}</span>`).join('')}${g.note?`<div class="tag">${esc(g.note)}</div>`:''}</td>
     <td>${g.rip?`<span class="rip">RIP</span><br><small class="mut">${g.rip_at?fmt(g.rip_at):'Datum unbekannt'}${played?'':' · nicht gespielt'}</small>`:'<span class="on">Aktiv</span>'}</td>
