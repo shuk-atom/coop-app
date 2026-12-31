@@ -150,6 +150,11 @@ button.ico{background:none;border:0;padding:0;cursor:pointer}
 .price{font-size:.8rem;margin-top:3px;color:var(--mute)}
 .price a{color:inherit;font-weight:400;text-decoration:none}.price a:hover{text-decoration:underline}
 .price s{opacity:.7}.price .disc{color:var(--y)}
+.pcheck{display:grid;grid-template-columns:repeat(auto-fill,minmax(9rem,1fr));gap:2px;max-height:30vh;overflow:auto}
+dialog .pcheck label{display:flex;gap:8px;align-items:center;font-weight:400;margin:0;padding:5px 8px;border-radius:6px;cursor:pointer;color:var(--ink)}
+dialog .pcheck label:hover{background:var(--bg)}
+dialog .pcheck input{width:auto}
+dialog .pcheck label.off span{color:var(--mute);text-decoration:line-through}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 </head>
@@ -279,7 +284,8 @@ button.ico{background:none;border:0;padding:0;cursor:pointer}
 <dialog id="dplay"><form method="dialog" id="fplay">
   <h2 id="dplay-t" style="margin:0 0 6px">Eintrag bei „Spiele aus der Abstimmung“</h2>
   <label for="p-name">Spiel</label><input id="p-name" required>
-  <label for="p-pl">Mitspieler (mit Komma getrennt)</label><input id="p-pl">
+  <label>Mitspieler</label><div id="p-pl" class="pcheck"></div>
+  <p id="p-extra" hidden></p>
   <label for="p-link">Link zum Spiel</label><input id="p-link" type="url">
   <label for="p-note">Notiz</label><input id="p-note">
   <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="p-replay" style="width:auto"> Hat Wiederspielwert</label>
@@ -395,6 +401,7 @@ function renderMem(){$('#memlist').innerHTML=D.members.map(m=>`<div class="bar" 
   <span style="display:flex;align-items:center;gap:8px"><span${m.hidden?' style="color:var(--mute);text-decoration:line-through"':''}>${esc(m.name)}</span>${$('#all').checked?icoEd('mr',m.id).replaceAll('Bearbeiten','Umbenennen'):''}</span>
   <span><button class="btn sm" data-mh="${m.id}">${m.hidden?'Einblenden':'Verstecken'}</button> <button class="x" data-md="${m.id}" title="Spieler löschen">✕</button></span></div>`).join('')||'<div class="empty">Keine Spieler.</div>'}
 function addMember(){const n=$('#m-name').value.trim();if(!n)return;
+  if(/[,;]/.test(n))return toast('Der Name darf kein Komma und kein Semikolon enthalten.');
   if(D.members.some(m=>m.name.toLowerCase()==n.toLowerCase()))return toast('Den Namen gibt es schon.');
   $('#m-name').value='';run(()=>sb.from('members').insert({round_id:round,name:n,pos:Math.max(-1,...D.members.map(m=>m.pos))+1}))}
  
@@ -541,7 +548,15 @@ $('#fsetup').addEventListener('submit',()=>{if(!SUPABASE_URL)ls('url',$('#s-url'
 $('#s-cancel').onclick=()=>$('#dsetup').close();
 $('#dsetup').addEventListener('cancel',e=>{if($('#s-cancel').hidden)e.preventDefault()});
 $('#chgkey').onclick=()=>askKey('Neuen Schlüssel eingeben. Der bisherige bleibt gespeichert, bis du bestätigst.')
-let editG=null,editP=null;
+let editG=null,editP=null,editExtra=[];
+// Mitspieler als Checkboxen: alle angelegten Spieler, versteckte durchgestrichen, aber wählbar
+function buildPl(sel){
+  $('#p-pl').innerHTML=D.members.map(m=>`<label class="${m.hidden?'off':''}"><input type="checkbox" value="${esc(m.name)}"${sel.includes(m.name)?' checked':''}> <span>${esc(m.name)}</span></label>`).join('')||'<div class="empty">Noch keine Spieler angelegt.</div>';
+  editExtra=sel.filter(n=>!D.members.some(m=>m.name==n));
+  const ex=$('#p-extra');ex.hidden=!editExtra.length;
+  ex.innerHTML=editExtra.length?`Außerdem eingetragen, aber nicht als Spieler angelegt: <b>${esc(editExtra.join(', '))}</b> (bleiben erhalten) <button type="button" class="x" id="p-extra-del">entfernen</button>`:''}
+document.addEventListener('click',e=>{if(e.target.id=='p-extra-del'){editExtra=[];$('#p-extra').hidden=true}});
+const plPicked=()=>[...document.querySelectorAll('#p-pl input:checked')].map(i=>i.value);
 // Titel-Abgleich: ohne Groß-/Kleinschreibung, Sonderzeichen und Mehrfach-Leerzeichen
 const norm=s=>String(s).toLowerCase().normalize('NFKD').replace(/\p{M}/gu,'').replace(/[™®©:’'"“”!?.,;&\-–—_()]/g,' ').replace(/\s+/g,' ').trim();
 function dupOf(name,{gid=null,pid=null,old=null}={}){const n=norm(name);if(!n||(old!==null&&norm(old)==n))return null;
@@ -558,14 +573,14 @@ $('#fadd').addEventListener('submit',e=>{if(e.submitter?.value!='ok')return;
   if(d){e.preventDefault();return toast(`„${name}“ gibt es schon ${d}.`)}
   run(()=>ed?sb.from('games').update(row).eq('id',ed):sb.from('games').insert({round_id:round,...row})).then(()=>toast(ed?'Gespeichert':'Spiel hinzugefügt'))});
  
-$('#addplay').onclick=()=>{if(!D)return toast('Noch nicht verbunden.');editP=null;$('#fplay').reset();$('#p-ripwrap').hidden=true;$('#dplay-t').textContent='Eintrag hinzufügen';$('#dplay').showModal()};
+$('#addplay').onclick=()=>{if(!D)return toast('Noch nicht verbunden.');editP=null;$('#fplay').reset();buildPl([]);$('#p-ripwrap').hidden=true;$('#dplay-t').textContent='Eintrag hinzufügen';$('#dplay').showModal()};
 function editPlay(id){const p=D.groups.find(x=>x.id==id);editP=id;
-  $('#p-name').value=p.name;$('#p-pl').value=p.players;$('#p-link').value=p.link||'';
+  $('#p-name').value=p.name;buildPl(p.list);$('#p-link').value=p.link||'';
   $('#p-note').value=p.note;$('#p-replay').checked=!!p.replay;$('#p-ripwrap').hidden=!p.rip;$('#p-ripat').value=p.rip&&p.rip_at?ymd(p.rip_at):'';
   $('#dplay-t').textContent='Eintrag bearbeiten';$('#dplay').showModal()}
 $('#fplay').addEventListener('submit',e=>{if(e.submitter?.value!='ok')return;
   const name=$('#p-name').value.trim(),ed=editP,p=ed&&D.groups.find(x=>x.id==ed);
-  const row={name,players:$('#p-pl').value.trim(),link:$('#p-link').value.trim(),note:$('#p-note').value.trim(),replay:$('#p-replay').checked};
+  const row={name,players:[...plPicked(),...editExtra].join(', '),link:$('#p-link').value.trim(),note:$('#p-note').value.trim(),replay:$('#p-replay').checked};
   if(p&&p.rip){const d=$('#p-ripat').value;row.rip_at=d?new Date(d+'T12:00:00').toISOString():null}
   const d=dupOf(name,{pid:ed,old:p?p.name:null});
   if(d){e.preventDefault();return toast(`„${name}“ gibt es schon ${d}.`)}
