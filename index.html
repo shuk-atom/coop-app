@@ -305,7 +305,7 @@ const icons=g=>icoSt(g.link)+icoYt(g.name);
 // Steam-Preis (aus Tabelle "prices", vom GitHub-Skript befüllt); Klick führt zum Preisverlauf auf SteamDB
 const priceHtml=n=>{const p=D.prices&&D.prices[norm(n)];if(!p||(p.price_final==null&&!p.is_free))return '';
   const eur=c=>(c/100).toLocaleString('de-DE',{style:'currency',currency:p.currency||'EUR'});
-  const txt=p.is_free?'Kostenlos':`${p.discount?`<s>${eur(p.price_initial)}</s> `:''}${eur(p.price_final)}${p.discount?` <b class="disc">−${p.discount} %</b>`:''}`;
+  const txt=p.is_free?'Kostenlos':`${eur(p.price_final)}${p.discount?` <b class="disc">−${p.discount} %</b>`:''}`;
   const stand=p.updated_at?`Stand ${new Date(p.updated_at).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'})}`:'';
   return `<div class="price">${p.app_id?`<a href="https://steamdb.info/app/${p.app_id}/" target="_blank" rel="noopener" title="Preisverlauf auf SteamDB · ${stand}">${txt}</a>`:txt}</div>`};
 const icoEd=(a,id)=>`<button class="ico" data-${a}="${id}" title="Bearbeiten" aria-label="Bearbeiten"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19l-4 1z"/></svg></button>`;
