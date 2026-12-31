@@ -2,14 +2,31 @@ name: Steam-Preise aktualisieren
 
 on:
   schedule:
-    - cron: '17 */6 * * *'     # alle 6 Stunden (UTC)
-  workflow_dispatch:            # zusätzlich per Knopfdruck startbar
+    # GitHub rechnet in UTC. 17:05 und 18:05 UTC decken Sommer- und Winterzeit ab;
+    # der erste Job lässt nur den Lauf durch, der in Deutschland um 19 Uhr liegt.
+    - cron: '5 17,18 * * *'
+  workflow_dispatch:            # zusätzlich per Knopfdruck startbar (läuft dann immer)
 
 permissions:
   contents: read
 
 jobs:
+  zeit:
+    runs-on: ubuntu-latest
+    outputs:
+      los: ${{ steps.pruefen.outputs.los }}
+    steps:
+      - id: pruefen
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] || [ "$(TZ=Europe/Berlin date +%H)" = "19" ]; then
+            echo "los=ja" >> "$GITHUB_OUTPUT"
+          else
+            echo "los=nein" >> "$GITHUB_OUTPUT"
+          fi
+
   preise:
+    needs: zeit
+    if: needs.zeit.outputs.los == 'ja'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
