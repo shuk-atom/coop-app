@@ -1,20 +1,20 @@
 // Holt aktuelle Steam-Preise (Deutschland, EUR) für alle Spiele der coop-app, die nicht auf dem Friedhof liegen, und speichert sie in Supabase (Tabelle "prices").
 // Läuft per GitHub Actions. Quelle ist die öffentliche Steam-Store-Schnittstelle, dieselbe, die auch SteamDB nutzt.
 import { createClient } from '@supabase/supabase-js';
- 
+
 const { SUPABASE_URL, SUPABASE_KEY } = process.env;
 if (!SUPABASE_URL || !SUPABASE_KEY) {
   console.error('SUPABASE_URL und SUPABASE_KEY fehlen. Bitte als GitHub-Secrets anlegen.');
   process.exit(1);
 }
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
- 
+
 // gleiche Normalisierung wie in der App, damit Titel zuverlässig zugeordnet werden
 const norm = s => String(s).toLowerCase().normalize('NFKD').replace(/\p{M}/gu, '')
   .replace(/[™®©:’'"“”!?.,;&\-–—_()]/g, ' ').replace(/\s+/g, ' ').trim();
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const steamId = link => (String(link || '').match(/(?:store\.steampowered\.com|steamcommunity\.com|steamdb\.info)\/app\/(\d+)/) || [])[1];
- 
+
 async function getJson(url, tries = 3) {
   for (let i = 0; i < tries; i++) {
     try {
@@ -26,13 +26,13 @@ async function getJson(url, tries = 3) {
   }
   return undefined;                       // Anfrage fehlgeschlagen
 }
- 
+
 async function suche(name) {
   const j = await getJson(`https://store.steampowered.com/api/storesearch/?term=${encodeURIComponent(name)}&l=german&cc=DE`);
   const treffer = (j?.items || []).find(x => norm(x.name) === norm(name));   // nur exakte Titeltreffer
   return treffer ? treffer.id : null;
 }
- 
+
 async function details(id) {
   const j = await getJson(`https://store.steampowered.com/api/appdetails?appids=${id}&cc=de&l=german&filters=basic,price_overview`);
   if (j === undefined || j === null) return undefined;
@@ -40,26 +40,26 @@ async function details(id) {
   if (!e) return undefined;
   return e.success ? e.data : null;       // null = bei Steam nicht verfügbar
 }
- 
+
 const [g, p, alt] = await Promise.all([
-  sb.from('games').select('name,link,moved'),
-  sb.from('plays').select('name,link,rip'),
+  sb.from('games').select('name,link,moved,no_steam'),
+  sb.from('plays').select('name,link,rip,no_steam'),
   sb.from('prices').select('*'),
 ]);
 for (const r of [g, p, alt]) if (r.error) { console.error('Datenbankfehler:', r.error.message); process.exit(1); }
- 
+
 const bisher = new Map(alt.data.map(r => [r.name_key, r]));
 const spiele = new Map();
-// Preise nur für Spiele in der Abstimmung, unter "Noch nicht released" und für aktive Spiele, nicht für den Friedhof.
+// Preise nur für Spiele in der Abstimmung, unter "Noch nicht released" und für aktive Spiele, nicht für den Friedhof und nicht für Spiele mit Haken "Nicht auf Steam".
 // (Übernommene Spiele stehen als Eintrag in "plays"; dort zählt nur, ob er auf dem Friedhof liegt.)
-for (const r of [...g.data.filter(x => !x.moved), ...p.data.filter(x => !x.rip)]) {
+for (const r of [...g.data.filter(x => !x.moved && !x.no_steam), ...p.data.filter(x => !x.rip && !x.no_steam)]) {
   const key = norm(r.name);
   if (!key) continue;
   const s = spiele.get(key) || { name: r.name, id: null };
   s.id = s.id || steamId(r.link);          // Steam-Link im Datensatz hat Vorrang
   spiele.set(key, s);
 }
- 
+
 let ok = 0, ohne = 0, fehler = 0;
 for (const [key, s] of spiele) {
   const o = bisher.get(key);
@@ -83,4 +83,3 @@ for (const [key, s] of spiele) {
 }
 console.log(`Fertig: ${ok} aktualisiert, ${ohne} ohne Steam-Treffer oder übersprungen, ${fehler} Fehler.`);
 if (fehler && !ok) process.exit(1);
- 
